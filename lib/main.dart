@@ -1,15 +1,37 @@
+import 'dart:async';
+
 import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
 import 'core/constants/app_colors.dart';
 import 'core/router/app_router.dart';
 import 'features/auth/providers/auth_provider.dart';
+import 'features/notifications/controllers/fcm_token_controller.dart';
 import 'features/notifications/controllers/notification_badge_controller.dart';
+
+final fcmTokenController = FcmTokenController();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    await Firebase.initializeApp();
+    await Permission.notification.request();
+    await FirebaseMessaging.instance.setAutoInitEnabled(true);
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+  }
+
   await Supabase.initialize(
     url: SupabaseConfig.url,
     anonKey: SupabaseConfig.anonKey, // ignore: deprecated_member_use
@@ -22,6 +44,8 @@ Future<void> main() async {
     if (userId == boundNotificationUserId) return;
     boundNotificationUserId = userId;
     notificationBadgeController.bind(userId);
+    unawaited(fcmTokenController.unbind());
+    unawaited(fcmTokenController.bind(userId));
   }
 
   authProvider.addListener(syncNotificationBinding);
