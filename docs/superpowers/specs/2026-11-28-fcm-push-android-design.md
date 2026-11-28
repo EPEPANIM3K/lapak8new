@@ -78,8 +78,9 @@ disimpan di Supabase Vault.
   Firebase. `namespace` dan `applicationId` ikut diganti. APK lama perlu di-uninstall.
 - **Tidak menambah `flutter_local_notifications`** pada iterasi ini.
 - **`minSdk` Android dinaikkan ke 23** untuk kompatibilitas `firebase_messaging`.
-- **Channel notifikasi Android** dibuat sekali saat startup dengan id
-  `lapak8_notifications`; payload FCM memakai channel id tersebut.
+- **Channel notifikasi Android** memakai id `lapak8_notifications`. Karena tidak
+  menambah plugin notifikasi lokal, channel dibuat otomatis oleh FCM saat notifikasi
+  pertama diterima; Flutter hanya mengaktifkan presentation options.
 - **Tabel `public.fcm_tokens`**: `(user_id, token, platform, dibuat_pada, diperbarui_pada)`,
   unik per `(user_id, token)`, RLS owner-only untuk SELECT/INSERT/UPDATE/DELETE.
   Policy UPDATE diperlukan supaya upsert saat token refresh benar-benar memperbarui
