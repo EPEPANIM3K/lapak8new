@@ -185,11 +185,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Muat ulang dashboard',
-                    onPressed: _isLoading ? null : _loadDashboardData,
-                    icon: const Icon(Icons.refresh),
-                  ),
                 ],
               ),
             ),
@@ -493,23 +488,6 @@ class _WelcomeCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                  ),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.schedule,
-                        size: 16,
-                        color: AppColors.slate600,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Semester Ganjil',
-                        style: AppTextStyles.labelMd(
-                          weight: FontWeight.w700,
-                          color: AppColors.slate600,
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),

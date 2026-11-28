@@ -218,11 +218,6 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Muat ulang riwayat',
-                    onPressed: _loading ? null : _load,
-                    icon: const Icon(Symbols.refresh),
-                  ),
                 ],
               ),
             ),

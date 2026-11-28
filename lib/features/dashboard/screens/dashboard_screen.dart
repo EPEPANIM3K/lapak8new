@@ -273,6 +273,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 items: _popularFacilities
                     .map(
                       (facility) => PopularItem(
+                        id: facility.id,
                         name: facility.nama,
                         location: facility.lokasiNama,
                         stockLabel: '${facility.unitTersedia} Unit',
@@ -285,7 +286,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     : _errorMessage != null
                     ? 'Item populer tidak dapat dimuat.'
                     : 'Belum ada item populer.',
-                onBorrowTap: (_) => context.push('/borrowing-form'),
+                onBorrowTap: (item) =>
+                    context.push('/borrowing-form', extra: item.id),
                 onSeeAllTap: () => context.push('/facilities'),
               ),
             ],

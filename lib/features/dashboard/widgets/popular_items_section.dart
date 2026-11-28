@@ -10,12 +10,14 @@ import '../../../core/constants/app_text_styles.dart';
 /// Data ringan untuk kartu populer.
 class PopularItem {
   const PopularItem({
+    required this.id,
     required this.name,
     required this.location,
     required this.stockLabel, // "2 Unit"
     required this.imageUrl,
   });
 
+  final String id;
   final String name;
   final String location;
   final String stockLabel;

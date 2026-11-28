@@ -259,11 +259,6 @@ class _ManageFacilitiesScreenState extends State<ManageFacilitiesScreen>
                           ],
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Muat ulang barang dan stok',
-                        onPressed: _loading ? null : _load,
-                        icon: const Icon(Symbols.refresh),
-                      ),
                     ],
                   ),
                   if (_loading && _hasLoaded)

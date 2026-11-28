@@ -862,11 +862,6 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Muat ulang aktivitas',
-                  onPressed: _isLoadingLoans ? null : _loadLoans,
-                  icon: const Icon(Icons.refresh),
-                ),
               ],
             ),
             const SizedBox(height: 12),

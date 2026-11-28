@@ -367,11 +367,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen>
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Muat ulang pengguna',
-                  onPressed: _loading ? null : _load,
-                  icon: const Icon(Symbols.refresh),
-                ),
               ],
             ),
             if (_loading && _hasLoaded)
