@@ -39,6 +39,10 @@ Target pengiriman adalah APK Android. iOS dan web tidak termasuk iterasi ini.
 - Flutter Android `applicationId` saat ini masih `com.example.lapak8new`.
 - Firebase service account tidak boleh masuk Git; disimpan sebagai Supabase secret.
 - Perangkat uji harus Android dengan Google Play Services.
+- Pembuatan Firebase project, `google-services.json`, service account, Supabase
+  secrets, deploy Function, dan webhook dilakukan manual oleh pengguna. Saya hanya
+  menyiapkan kode, migrasi, dan runbook; tidak punya akses ke Firebase Console atau
+  dashboard Supabase.
 
 ## Approaches
 
@@ -77,7 +81,9 @@ disimpan di Supabase Vault.
 - **Channel notifikasi Android** dibuat sekali saat startup dengan id
   `lapak8_notifications`; payload FCM memakai channel id tersebut.
 - **Tabel `public.fcm_tokens`**: `(user_id, token, platform, dibuat_pada, diperbarui_pada)`,
-  unik per `(user_id, token)`, RLS owner-only untuk SELECT/INSERT/DELETE.
+  unik per `(user_id, token)`, RLS owner-only untuk SELECT/INSERT/UPDATE/DELETE.
+  Policy UPDATE diperlukan supaya upsert saat token refresh benar-benar memperbarui
+  baris yang sudah ada.
 - **Tabel `public.fcm_push_log`**: `(notification_id, token, dikirim_pada)`, primary
   key `(notification_id, token)`. Edge Function menulis log ini sebelum mengirim;
   kalau sudah ada, kiriman dilewati. Ini mencegah duplikat akibat webhook retry.
@@ -85,6 +91,11 @@ disimpan di Supabase Vault.
   di-deploy dengan `verify_jwt = false` dan memvalidasi header sendiri.
 - Nama secret Supabase: `FCM_SERVICE_ACCOUNT_JSON`, `FCM_PROJECT_ID`,
   `PUSH_WEBHOOK_SECRET`.
+- **Filter push:** hanya tiga `related_entity` yang sudah dipakai badge
+  (`pengajuan_peminjaman`, `pengajuan_pengembalian`, `persetujuan_peminjaman`)
+  yang dikirim ke FCM. Baris `notifications` lain tidak memicu push.
+- **Webhook tidak saya aktifkan otomatis.** Kamu yang mengaktifkan setelah Function
+  terdeploy, supaya test push tidak terkirim ke akun lain tanpa sengaja.
 - Token dihapus dari server saat logout/local logout gagal? Token tetap disimpan
   sampai user login lagi dan token berubah; penghapusan saat logout dilakukan
   best-effort, bukan penghalang alur logout.
@@ -148,7 +159,8 @@ disimpan di Supabase Vault.
 
 - `flutter analyze` tidak menambah issue baru.
 - `flutter test` tetap lolos.
-- Function terdeploy dan webhook aktif.
+- Kode Flutter, migrasi SQL, Edge Function, dan runbook deploy siap. Deploy secrets,
+  Function, serta aktivasi webhook dilakukan manual oleh kamu.
 - Uji device Android: user ajukan pinjam → notifikasi tray admin; admin buka
   Aktivitas → badge/highlight tetap benar; admin setujui → notifikasi tray user;
   restart aplikasi tidak mengulang notifikasi lama.
