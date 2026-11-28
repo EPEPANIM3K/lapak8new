@@ -10,6 +10,10 @@ void main() {
     late String config;
     late String functionCode;
     late String runbook;
+    late String mainActivity;
+    late String manifest;
+    late String gitignore;
+    late String authProvider;
 
     setUpAll(() {
       sql = File('database/migrasi_fcm_push_android.sql').readAsStringSync();
@@ -20,6 +24,15 @@ void main() {
           File('supabase/functions/send-notification-push/index.ts')
               .readAsStringSync();
       runbook = File('docs/runbooks/fcm-push-android.md').readAsStringSync();
+      mainActivity = File(
+        'android/app/src/main/kotlin/com/lapak8new/app/MainActivity.kt',
+      ).readAsStringSync();
+      manifest =
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      gitignore = File('.gitignore').readAsStringSync();
+      authProvider =
+          File('lib/features/auth/providers/auth_provider.dart')
+              .readAsStringSync();
     });
 
     test('migration creates FCM token and push log tables', () {
@@ -67,9 +80,51 @@ void main() {
       expect(functionCode, contains('fcm.googleapis.com/v1'));
     });
 
-    test('runbook covers deploy, webhook, and secrets', () {
+    test('Android MainActivity is migrated and creates the push channel', () {
+      expect(mainActivity, contains('package com.lapak8new.app'));
+      expect(mainActivity, contains('NotificationChannel'));
+      expect(mainActivity, contains('lapak8_notifications'));
+      expect(
+        manifest,
+        contains('com.google.firebase.messaging.default_notification_channel_id'),
+      );
+      expect(manifest, contains('POST_NOTIFICATIONS'));
+    });
+
+    test('push setup is fault isolated and token cleanup runs before signout', () {
+      expect(mainDart, contains("debugPrint('FCM init failed"));
+      expect(authProvider, contains('onBeforeSignOut'));
+      expect(mainDart, contains('authProvider.onBeforeSignOut'));
+      expect(gitignore, contains('android/app/google-services.json'));
+    });
+
+    test('push function uses documented fields and skips OAuth with no tokens', () {
+      expect(functionCode, contains('channel_id'));
+      expect(functionCode, contains("schema !== 'public'"));
+      expect(functionCode, contains('length === 0'));
+      expect(
+        functionCode.indexOf("from('fcm_push_log').insert"),
+        lessThan(functionCode.indexOf('await sendFcm(')),
+      );
+
+      final match = RegExp(
+        r'PUSHABLE_ENTITIES = \[(.*?)\]',
+        dotAll: true,
+      ).firstMatch(functionCode);
+      expect(match, isNotNull);
+      final entities = match!
+          .group(1)!
+          .split(',')
+          .map((entity) => entity.trim())
+          .where((entity) => entity.isNotEmpty)
+          .toList();
+      expect(entities, hasLength(3));
+    });
+
+    test('runbook uses executable CLI commands', () {
       expect(runbook, contains('supabase secrets set'));
       expect(runbook, contains('supabase functions deploy send-notification-push'));
+      expect(runbook, contains('supabase db query'));
       expect(runbook, contains('google-services.json'));
     });
   });

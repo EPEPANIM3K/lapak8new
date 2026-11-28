@@ -45,3 +45,8 @@ app.*.map.json
 /android/app/release
 ios\Flutter\ephemeral\flutter_native_integration.env
 macos\Flutter\ephemeral\flutter_native_integration.env
+
+# Firebase / FCM credentials
+android/app/google-services.json
+**/serviceAccount*.json
+**/firebase-adminsdk*.json

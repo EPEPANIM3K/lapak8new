@@ -45,6 +45,9 @@ class AuthProvider extends ChangeNotifier {
   bool get isAdmin => _user?.isAdmin ?? false;
   bool get isAdminAtauStaf => _user?.isAdminAtauStaf ?? false;
 
+  /// Dipanggil sebelum sesi Supabase dihapus, misalnya untuk membersihkan token FCM.
+  Future<void> Function()? onBeforeSignOut;
+
   // -------------------------------------------------------------------------
   // Init — panggil sekali di main() setelah Supabase.initialize()
   // -------------------------------------------------------------------------
@@ -52,7 +55,7 @@ class AuthProvider extends ChangeNotifier {
     final session = _db.auth.currentSession;
     if (session != null) {
       final ok = await _muatProfil(session.user.id);
-      if (!ok) await _db.auth.signOut();
+      if (!ok) await _signOut();
     }
 
     _db.auth.onAuthStateChange.listen((data) {
@@ -79,7 +82,7 @@ class AuthProvider extends ChangeNotifier {
         return false;
       }
       final ok = await _muatProfil(uid);
-      if (!ok) await _db.auth.signOut();
+      if (!ok) await _signOut();
       return ok;
     } on AuthException catch (e) {
       _error = e.message.toLowerCase().contains('invalid login')
@@ -96,9 +99,18 @@ class AuthProvider extends ChangeNotifier {
   // Logout
   // -------------------------------------------------------------------------
   Future<void> signOut() async {
-    await _db.auth.signOut();
+    await _signOut();
     _user = null;
     notifyListeners();
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await onBeforeSignOut?.call();
+    } catch (_) {
+      // Token cleanup is best-effort and must never block logout.
+    }
+    await _db.auth.signOut();
   }
 
   Future<void> changePassword({

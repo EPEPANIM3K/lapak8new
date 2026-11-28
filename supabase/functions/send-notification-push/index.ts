@@ -151,7 +151,7 @@ async function sendFcm(
             related_id: text(record.related_id) ?? '',
           },
           android: {
-            notification: { channelId: CHANNEL_ID },
+            notification: { channel_id: CHANNEL_ID },
           },
         },
       }),
@@ -195,7 +195,11 @@ Deno.serve(async (req: Request) => {
     return respond({ error: 'Invalid JSON body' }, 400);
   }
 
-  if (payload.table !== 'notifications' || payload.type !== 'INSERT') {
+  if (
+    payload.schema !== 'public' ||
+    payload.table !== 'notifications' ||
+    payload.type !== 'INSERT'
+  ) {
     return respond({ skipped: 'unsupported webhook event' });
   }
 
@@ -239,6 +243,9 @@ Deno.serve(async (req: Request) => {
   if (tokenError) {
     console.error('Failed to read FCM tokens:', tokenError);
     return respond({ error: 'Failed to read tokens' }, 500);
+  }
+  if ((tokens ?? []).length === 0) {
+    return respond({ sent: 0, skipped: 0, failed: 0 });
   }
 
   let accessToken: string;

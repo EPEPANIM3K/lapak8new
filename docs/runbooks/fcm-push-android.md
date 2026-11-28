@@ -24,7 +24,7 @@ dengan CLI:
 
 ```bash
 supabase link --project-ref htwczamdwdhsjogqmpke
-supabase db execute --file database/migrasi_fcm_push_android.sql
+supabase db query -f database/migrasi_fcm_push_android.sql --remote
 ```
 
 Migrasi ini membuat `public.fcm_tokens` dan `public.fcm_push_log`. Migrasi aman

@@ -47,22 +47,23 @@ class FcmTokenController {
     final previousSub = _refreshSub;
     final userId = _userId;
     final token = _token;
+
+    await previousSub?.cancel();
+    if (userId != null && token != null && _isAndroid) {
+      try {
+        await Supabase.instance.client
+            .from('fcm_tokens')
+            .delete()
+            .eq('user_id', userId)
+            .eq('token', token);
+      } catch (_) {
+        // Cleanup is best-effort and must never block logout.
+      }
+    }
+
     _refreshSub = null;
     _userId = null;
     _token = null;
-
-    await previousSub?.cancel();
-    if (userId == null || token == null || !_isAndroid) return;
-
-    try {
-      await Supabase.instance.client
-          .from('fcm_tokens')
-          .delete()
-          .eq('user_id', userId)
-          .eq('token', token);
-    } catch (_) {
-      // Cleanup is best-effort and must never block logout.
-    }
   }
 
   void dispose() {

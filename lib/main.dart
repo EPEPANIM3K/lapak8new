@@ -21,31 +21,40 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    await Firebase.initializeApp();
-    await Permission.notification.request();
-    await FirebaseMessaging.instance.setAutoInitEnabled(true);
-    await FirebaseMessaging.instance
-        .setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    try {
+      await Firebase.initializeApp();
+      await Permission.notification.request();
+      await FirebaseMessaging.instance.setAutoInitEnabled(true);
+      await FirebaseMessaging.instance
+          .setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+    } catch (error) {
+      debugPrint('FCM init failed: $error');
+    }
   }
 
   await Supabase.initialize(
     url: SupabaseConfig.url,
     anonKey: SupabaseConfig.anonKey, // ignore: deprecated_member_use
   );
+  authProvider.onBeforeSignOut = fcmTokenController.unbind;
   await authProvider.init(); // pulihkan sesi login yang tersimpan
 
   String? boundNotificationUserId;
+  Future<void> syncFcmBinding(String? userId) async {
+    await fcmTokenController.unbind();
+    await fcmTokenController.bind(userId);
+  }
+
   void syncNotificationBinding() {
     final userId = authProvider.user?.id;
     if (userId == boundNotificationUserId) return;
     boundNotificationUserId = userId;
     notificationBadgeController.bind(userId);
-    unawaited(fcmTokenController.unbind());
-    unawaited(fcmTokenController.bind(userId));
+    unawaited(syncFcmBinding(userId));
   }
 
   authProvider.addListener(syncNotificationBinding);
