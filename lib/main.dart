@@ -5,13 +5,13 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
 import 'core/constants/app_colors.dart';
 import 'core/router/app_router.dart';
 import 'features/auth/providers/auth_provider.dart';
+import 'features/notifications/controllers/fcm_notification_controller.dart';
 import 'features/notifications/controllers/fcm_token_controller.dart';
 import 'features/notifications/controllers/notification_badge_controller.dart';
 
@@ -20,17 +20,18 @@ final fcmTokenController = FcmTokenController();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  var fcmReady = false;
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     try {
       await Firebase.initializeApp();
-      await Permission.notification.request();
-      await FirebaseMessaging.instance.setAutoInitEnabled(true);
-      await FirebaseMessaging.instance
-          .setForegroundNotificationPresentationOptions(
+      await FirebaseMessaging.instance.requestPermission(
         alert: true,
         badge: true,
         sound: true,
       );
+      await FirebaseMessaging.instance.setAutoInitEnabled(true);
+      await fcmNotificationController.initialize();
+      fcmReady = true;
     } catch (error) {
       debugPrint('FCM init failed: $error');
     }
@@ -46,6 +47,7 @@ Future<void> main() async {
   String? boundNotificationUserId;
   Future<void> syncFcmBinding(String? userId) async {
     await fcmTokenController.unbind();
+    if (!fcmReady) return;
     await fcmTokenController.bind(userId);
   }
 
@@ -61,6 +63,11 @@ Future<void> main() async {
   syncNotificationBinding();
 
   runApp(const Lapak8App());
+  if (fcmReady) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(fcmNotificationController.openInitialMessage());
+    });
+  }
 }
 
 class Lapak8App extends StatelessWidget {

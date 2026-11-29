@@ -121,3 +121,84 @@ Bukti yang diunggah sebelum migrasi ini masih berada di server penyimpanan
 lama dan tidak otomatis dipindahkan. Jika perlu mempertahankan akses ke berkas
 lama, salin berkas tersebut ke bucket `return-documentation` dan perbarui
 `return_documentation.file_path` sesuai path objek Supabase.
+
+## Push notification Android (FCM)
+
+Push dikirim dari Supabase Edge Function `send-notification-push` menggunakan
+baris `public.notifications` yang dibuat trigger database. Secret Firebase
+tidak disimpan di aplikasi atau repository.
+
+### Persiapan Firebase dan Supabase
+
+1. Buat project di Firebase Console, tambahkan aplikasi Android dengan package
+   `com.lapak8new.app`, lalu unduh `google-services.json` ke
+   `android/app/google-services.json`. File tersebut sudah dikecualikan Git.
+   Jangan membuat file konfigurasi dengan nilai contoh.
+2. Pastikan Firebase Cloud Messaging HTTP v1 aktif. Di Google Cloud IAM, beri
+   service account izin **Firebase Cloud Messaging API Admin**, lalu buat
+   private key JSON. Simpan berkas itu secara lokal di tempat aman; jangan
+   masukkan ke repository.
+3. Di Supabase Dashboard → **Project Settings → Edge Functions → Secrets**,
+   isi `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON` (isi seluruh JSON service
+   account), dan `PUSH_WEBHOOK_SECRET` dengan nilai acak panjang. Jangan kirim
+   secret ke aplikasi. `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` tersedia
+   bagi Edge Function dari environment Supabase.
+4. Dari root repository, hubungkan project Supabase dan deploy function:
+
+   ```powershell
+   supabase link --project-ref <PROJECT_REF>
+   supabase functions deploy send-notification-push --project-ref <PROJECT_REF>
+   ```
+
+5. Tinjau SQL berikut sebelum menjalankan. Tidak ada perintah yang dijalankan
+   otomatis oleh aplikasi atau langkah ini. Migrasi token membuat tabel token
+   dan log beserta policy/index; migrasi event menambah kolom/index dan trigger.
+   Keduanya tidak menghapus tabel atau data:
+   - `migrasi_fcm_push_android.sql`
+   - `migrasi_notifikasi_fcm_event.sql`
+
+   Jalankan masing-masing melalui Supabase Dashboard → **SQL Editor** pada
+   project yang benar. `databasefix.sql` harus sudah diterapkan terlebih dahulu.
+6. Di Supabase Dashboard → **Database → Webhooks**, buat webhook untuk tabel
+   `public.notifications`, event **INSERT**, yang memanggil:
+
+   `https://<PROJECT_REF>.supabase.co/functions/v1/send-notification-push`
+
+   Tambahkan header `x-lapak8-webhook-secret` dengan nilai yang sama persis
+   seperti secret `PUSH_WEBHOOK_SECRET`. Aktifkan webhook hanya setelah
+   kredensial dan function siap.
+
+### Menjalankan dan menguji di HP Android melalui USB
+
+1. Selesaikan langkah Firebase di atas dan pastikan `google-services.json`
+   berada di `android/app/`.
+2. Di HP, aktifkan **Opsi developer** dan **USB debugging**, sambungkan kabel
+   USB, lalu setujui dialog izin debugging. Pastikan perangkat muncul saat
+   menjalankan `flutter devices`.
+3. Jalankan dari root repository:
+
+   ```powershell
+   flutter run -d <DEVICE_ID>
+   ```
+
+4. Izinkan notifikasi saat diminta pada Android 13 atau yang lebih baru. Login
+   memakai akun admin/staf dan akun peminjam pada perangkat yang berbeda.
+   Pastikan token perangkat tercatat di `public.fcm_tokens`.
+5. Dengan aplikasi admin di background atau ditutup, ajukan peminjaman dari
+   akun peminjam. Notifikasi admin harus muncul. Ketuk notifikasi untuk membuka
+   **Aktivitas**.
+6. Setujui atau tolak pengajuan sebagai admin. Notifikasi peminjam harus muncul;
+   ketuk untuk membuka **Pinjaman Saya**. Verifikasi juga saat aplikasi terbuka
+   dan saat berada di background.
+7. Untuk uji pengambilan/pengembalian, setujui pengajuan, proses QR pengambilan,
+   lalu selesaikan workflow QR pengembalian sebagai admin. Peminjam menerima
+   notifikasi pada kedua perubahan tersebut.
+8. Logout dari perangkat dan pastikan token perangkat terkait terhapus dari
+   `public.fcm_tokens`. Uji kondisi aplikasi tertutup dengan menutupnya dari
+   layar aplikasi terbaru; **Force stop** melalui Settings dapat mencegah
+   Android mengirim notifikasi sampai aplikasi dibuka kembali.
+
+Jika push tidak tiba, periksa izin notifikasi Android, kecocokan project Firebase
+dan `FCM_PROJECT_ID`, token di `fcm_tokens`, konfigurasi header webhook, serta
+log Edge Function di Supabase Dashboard. Matikan webhook jika perlu menghentikan
+pengiriman sementara.

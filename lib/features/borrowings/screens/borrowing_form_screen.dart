@@ -8,6 +8,7 @@ import 'package:lapak8new/features/facilities/services/facility_stock_service.da
 import '../models/peminjaman.dart';
 import '../services/peminjaman_service.dart';
 import '../utils/booking_date_window.dart';
+import '../utils/booking_time_options.dart';
 
 DateTime _firstBookableRoomDate() {
   final today = DateUtils.dateOnly(DateTime.now());
@@ -345,12 +346,32 @@ class _RoomBookingFormState extends State<_RoomBookingForm> {
   int _units = 1;
   bool _termsAccepted = true;
   bool _isSubmitting = false;
+  static const _startHours = [7, 8, 9, 10, 11, 12, 13, 14, 15];
+  static const _endHours = [9, 10, 11, 12, 13, 14, 15, 16];
+
+  List<int> get _availableStartHours => availableBookingStartHours(
+    date: _selectedDate,
+    now: DateTime.now(),
+    hours: _startHours,
+  );
 
   @override
   void initState() {
     super.initState();
     _selectedRoom = widget.initialFacility;
     _selectedDate = _firstBookableRoomDate();
+    _adjustStartTime(_selectedDate);
+  }
+
+  void _adjustStartTime(DateTime date) {
+    final available = availableBookingStartHours(
+      date: date,
+      now: DateTime.now(),
+      hours: _startHours,
+    );
+    if (available.isEmpty || available.contains(_jamMulai)) return;
+    _jamMulai = available.first;
+    _jamSelesai = _endHours.firstWhere((hour) => hour > _jamMulai);
   }
 
   // Conflict check: 09-11 or 13-14 already booked
@@ -446,6 +467,32 @@ class _RoomBookingFormState extends State<_RoomBookingForm> {
     if (!_termsAccepted) {
       _showMessage(
         'Setujui peraturan peminjaman dan SOP terlebih dahulu.',
+        error: true,
+      );
+      return;
+    }
+
+    final waktuMulai = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      _jamMulai,
+    );
+    if (!waktuMulai.isAfter(DateTime.now())) {
+      final available = _availableStartHours;
+      if (available.isEmpty) {
+        _showMessage(
+          'Tidak ada jam mulai yang tersisa pada tanggal ini. Pilih tanggal lain.',
+          error: true,
+        );
+        return;
+      }
+      setState(() {
+        _jamMulai = available.first;
+        _jamSelesai = _endHours.firstWhere((hour) => hour > _jamMulai);
+      });
+      _showMessage(
+        'Jam mulai sudah lewat. Jadwal disesuaikan; periksa kembali sebelum melanjutkan.',
         error: true,
       );
       return;
@@ -700,6 +747,7 @@ class _RoomBookingFormState extends State<_RoomBookingForm> {
         setState(() {
           _selectedDate = date;
           _calendarOpen = false;
+          _adjustStartTime(date);
         });
       },
     );
@@ -710,7 +758,10 @@ class _RoomBookingFormState extends State<_RoomBookingForm> {
     return _BookingTimeSection(
       jamMulai: _jamMulai,
       jamSelesai: _jamSelesai,
-      endOptions: const [9, 10, 11, 12, 13, 14, 15, 16],
+      startOptions: _availableStartHours.isEmpty
+          ? _startHours
+          : _availableStartHours,
+      endOptions: _endHours,
       onStartChanged: _updateStart,
       onEndChanged: _updateEnd,
     );
@@ -1178,6 +1229,14 @@ class _ItemBookingFormState extends State<_ItemBookingForm> {
   int _jamMulai = 8;
   int _jamSelesai = 12;
   bool _isSubmitting = false;
+  static const _startHours = [7, 8, 9, 10, 11, 12, 13, 14, 15];
+  static const _endHours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+
+  List<int> get _availableStartHours => availableBookingStartHours(
+    date: _selectedDate,
+    now: DateTime.now(),
+    hours: _startHours,
+  );
 
   List<_CartEntry> get _cartEntries {
     final entries = <_CartEntry>[];
@@ -1227,6 +1286,18 @@ class _ItemBookingFormState extends State<_ItemBookingForm> {
     if (initial != null && !initial.isRuangan) {
       _selectedItems[initial.id] = 1;
     }
+    _adjustStartTime(_selectedDate);
+  }
+
+  void _adjustStartTime(DateTime date) {
+    final available = availableBookingStartHours(
+      date: date,
+      now: DateTime.now(),
+      hours: _startHours,
+    );
+    if (available.isEmpty || available.contains(_jamMulai)) return;
+    _jamMulai = available.first;
+    _jamSelesai = _endHours.firstWhere((hour) => hour > _jamMulai);
   }
 
   @override
@@ -1307,6 +1378,32 @@ class _ItemBookingFormState extends State<_ItemBookingForm> {
     }
     if (_activityController.text.trim().isEmpty) {
       _showMessage('Isi nama kegiatan atau kebutuhan.', error: true);
+      return;
+    }
+
+    final waktuMulai = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      _jamMulai,
+    );
+    if (!waktuMulai.isAfter(DateTime.now())) {
+      final available = _availableStartHours;
+      if (available.isEmpty) {
+        _showMessage(
+          'Tidak ada jam mulai yang tersisa pada tanggal ini. Pilih tanggal lain.',
+          error: true,
+        );
+        return;
+      }
+      setState(() {
+        _jamMulai = available.first;
+        _jamSelesai = _endHours.firstWhere((hour) => hour > _jamMulai);
+      });
+      _showMessage(
+        'Jam mulai sudah lewat. Jadwal disesuaikan; periksa kembali sebelum melanjutkan.',
+        error: true,
+      );
       return;
     }
 
@@ -1801,6 +1898,7 @@ class _ItemBookingFormState extends State<_ItemBookingForm> {
         setState(() {
           _selectedDate = date;
           _calendarOpen = false;
+          _adjustStartTime(date);
         });
       },
     );
@@ -1810,7 +1908,10 @@ class _ItemBookingFormState extends State<_ItemBookingForm> {
     return _BookingTimeSection(
       jamMulai: _jamMulai,
       jamSelesai: _jamSelesai,
-      endOptions: const [8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
+      startOptions: _availableStartHours.isEmpty
+          ? _startHours
+          : _availableStartHours,
+      endOptions: _endHours,
       onStartChanged: _updateStart,
       onEndChanged: _updateEnd,
     );
@@ -2235,6 +2336,7 @@ class _BookingTimeSection extends StatelessWidget {
   const _BookingTimeSection({
     required this.jamMulai,
     required this.jamSelesai,
+    required this.startOptions,
     required this.endOptions,
     required this.onStartChanged,
     required this.onEndChanged,
@@ -2242,6 +2344,7 @@ class _BookingTimeSection extends StatelessWidget {
 
   final int jamMulai;
   final int jamSelesai;
+  final List<int> startOptions;
   final List<int> endOptions;
   final ValueChanged<int> onStartChanged;
   final ValueChanged<int> onEndChanged;
@@ -2278,7 +2381,7 @@ class _BookingTimeSection extends StatelessWidget {
               child: _BookingTimeSelectCard(
                 label: 'Jam Mulai',
                 value: jamMulai,
-                options: const [7, 8, 9, 10, 11, 12, 13, 14, 15],
+                options: startOptions,
                 onChanged: onStartChanged,
               ),
             ),

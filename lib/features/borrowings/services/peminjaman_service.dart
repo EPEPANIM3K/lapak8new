@@ -455,13 +455,21 @@ class PeminjamanService {
       return await ambilDetailPeminjaman(response);
     } on PostgrestException catch (e) {
       final message = e.message.toLowerCase();
-      if (message.contains('stok') || message.contains('stock')) {
+      if (message.contains('data peminjaman') ||
+          message.contains('rentang waktunya')) {
         throw const PeminjamanException(
-          'Stok berubah atau tidak mencukupi. Muat ulang form, lalu coba lagi.',
+          'Jadwal peminjaman tidak valid atau jam mulai sudah lewat. Pilih jadwal mendatang.',
+        );
+      }
+      if (message.contains('stok') ||
+          message.contains('stock') ||
+          message.contains('fasilitas tidak tersedia')) {
+        throw const PeminjamanException(
+          'Stok berubah atau barang tidak tersedia. Muat ulang form, lalu coba lagi.',
         );
       }
       throw const PeminjamanException(
-        'Gagal mengirim pengajuan. Periksa data dan koneksi, lalu coba lagi.',
+        'Gagal mengirim pengajuan. Periksa koneksi dan coba lagi.',
       );
     }
   }

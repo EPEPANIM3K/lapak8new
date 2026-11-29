@@ -15,6 +15,9 @@ const PUSHABLE_ENTITIES = [
   'pengajuan_peminjaman',
   'pengajuan_pengembalian',
   'persetujuan_peminjaman',
+  'penolakan_peminjaman',
+  'pengambilan_peminjaman',
+  'pengembalian_selesai',
 ];
 
 const CHANNEL_ID = 'lapak8_notifications';
@@ -283,9 +286,17 @@ Deno.serve(async (req: Request) => {
       sent += 1;
     } catch (error) {
       console.error('Failed to send FCM push:', error);
+      const { error: cleanupError } = await supabase
+        .from('fcm_push_log')
+        .delete()
+        .eq('notification_id', notificationId)
+        .eq('token', token);
+      if (cleanupError) {
+        console.error('Failed to clear unsuccessful push log:', cleanupError);
+      }
       failed += 1;
     }
   }
 
-  return respond({ sent, skipped, failed });
+  return respond({ sent, skipped, failed }, failed > 0 ? 503 : 200);
 });

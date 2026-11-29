@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:lapak8new/features/auth/providers/auth_provider.dart';
 import 'package:lapak8new/core/constants/app_colors.dart';
 import 'package:lapak8new/core/constants/app_dimens.dart';
 import 'package:lapak8new/core/constants/app_text_styles.dart';
+import 'package:lapak8new/features/notifications/utils/notification_route.dart';
 import 'package:lapak8new/shared/widgets/ms_icon.dart';
 
 /// Halaman Notifikasi (dipakai bersama oleh User dan Admin).
@@ -49,6 +52,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _bukaNotifikasi(Map<String, dynamic> notification) async {
+    final id = notification['id'] as String?;
+    if (notification['sudah_dibaca'] != true && id != null) {
+      await _tandai(id);
+    }
+    if (!mounted) return;
+
+    final entity = notification['related_entity'];
+    context.go(
+      notificationRoute(
+        relatedEntity: entity is String ? entity : null,
+        isAdmin: authProvider.isAdminAtauStaf,
+      ),
+    );
   }
 
   DateTime _waktuDari(Map<String, dynamic> n) {
@@ -258,7 +277,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final gaya = _gaya((n['jenis'] as String?) ?? 'info');
     final judul = (n['judul'] as String?) ?? '';
     final isi = (n['isi'] as String?) ?? '';
-    final id = n['id'] as String?;
 
     return Material(
       color: unread
@@ -267,7 +285,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: unread && id != null ? () => _tandai(id) : null,
+        onTap: () => _bukaNotifikasi(n),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
