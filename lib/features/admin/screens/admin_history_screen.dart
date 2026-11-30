@@ -7,6 +7,8 @@ import 'package:lapak8new/core/constants/app_text_styles.dart';
 import 'package:lapak8new/features/admin/admin_route_observer.dart';
 import 'package:lapak8new/features/borrowings/models/peminjaman.dart';
 import 'package:lapak8new/features/borrowings/services/peminjaman_service.dart';
+import 'package:lapak8new/features/history/models/riwayat_status_akun.dart';
+import 'package:lapak8new/features/history/widgets/riwayat_status_akun_section.dart';
 import 'package:lapak8new/features/admin/services/admin_report_pdf_service.dart';
 import 'package:lapak8new/shared/widgets/user_avatar.dart';
 
@@ -39,6 +41,7 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
   _HistoryFilter _filter = _HistoryFilter.all;
   String _query = '';
   List<Peminjaman> _histories = const [];
+  List<RiwayatStatusAkun> _statusRiwayat = const [];
   bool _loading = true;
   bool _hasLoaded = false;
   String? _error;
@@ -79,6 +82,13 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
         _loading = false;
         _hasLoaded = true;
       });
+      try {
+        final status = await peminjamanService.ambilSemuaRiwayatStatusAkun();
+        if (!mounted) return;
+        setState(() => _statusRiwayat = status);
+      } catch (_) {
+        // Riwayat status akun opsional: jangan menggagalkan daftar peminjaman.
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -229,6 +239,12 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
             _SearchField(onChanged: (v) => setState(() => _query = v)),
             const SizedBox(height: 16),
             _buildFilterChips(),
+            const SizedBox(height: 16),
+            RiwayatStatusAkunSection(
+              title: 'Riwayat Suspend Akun',
+              records: _statusRiwayat,
+              showNamaPeminjam: true,
+            ),
             const SizedBox(height: 16),
             if (_loading && !_hasLoaded)
               const Padding(
