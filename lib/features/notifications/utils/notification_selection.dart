@@ -19,6 +19,16 @@ List<String> selectUnreadTransactionIds({
   return result;
 }
 
+bool hasNotificationForEntities(
+  Iterable<NotificationRecord> records,
+  Set<String> entities,
+) {
+  return records.any(
+    (record) =>
+        record.relatedEntity != null && entities.contains(record.relatedEntity),
+  );
+}
+
 List<String> selectNotificationIds({
   required Iterable<NotificationRecord> records,
   required String entity,

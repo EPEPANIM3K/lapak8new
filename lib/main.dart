@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,6 +18,57 @@ import 'features/notifications/controllers/notification_badge_controller.dart';
 
 final fcmTokenController = FcmTokenController();
 
+final FlutterLocalNotificationsPlugin localNotifications =
+    FlutterLocalNotificationsPlugin();
+
+const AndroidNotificationChannel lapak8NotificationChannel =
+    AndroidNotificationChannel(
+      'lapak8_notifications',
+      'Notifikasi LAPAK8',
+      description: 'Notifikasi aktivitas peminjaman LAPAK8',
+      importance: Importance.max,
+    );
+
+Future<void> initializeLocalNotifications() async {
+  const initializationSettings = InitializationSettings(
+    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+  );
+
+  await localNotifications.initialize(settings: initializationSettings);
+
+  final androidPlugin = localNotifications
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  await androidPlugin?.createNotificationChannel(lapak8NotificationChannel);
+}
+
+Future<void> showForegroundNotification(RemoteMessage message) async {
+  final notification = message.notification;
+
+  final title = notification?.title ?? 'Notifikasi LAPAK8';
+  final body = notification?.body ?? '';
+
+  if (body.isEmpty) return;
+
+  await localNotifications.show(
+    id: DateTime.now().millisecondsSinceEpoch.remainder(2147483647),
+    title: title,
+    body: body,
+    notificationDetails: const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'lapak8_notifications',
+        'Notifikasi LAPAK8',
+        channelDescription: 'Notifikasi aktivitas peminjaman LAPAK8',
+        importance: Importance.max,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+      ),
+    ),
+  );
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -27,10 +79,12 @@ Future<void> main() async {
       await FirebaseMessaging.instance.setAutoInitEnabled(true);
       await FirebaseMessaging.instance
           .setForegroundNotificationPresentationOptions(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+            alert: true,
+            badge: true,
+            sound: true,
+          );
+      await initializeLocalNotifications();
+      FirebaseMessaging.onMessage.listen(showForegroundNotification);
     } catch (error) {
       debugPrint('FCM init failed: $error');
     }

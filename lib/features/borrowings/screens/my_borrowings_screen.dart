@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../features/notifications/controllers/notification_badge_controller.dart';
+import '../../../features/notifications/utils/notification_consume_trigger.dart';
+import '../../../features/notifications/utils/notification_selection.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../dashboard/widgets/qr_ticket_modal.dart';
 import '../models/peminjaman.dart';
@@ -46,15 +48,22 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
   final Set<String> _qrLoadingIds = {};
   final Set<String> _highlightedBorrowingIds = {};
   Timer? _highlightTimer;
+  bool _consumingUnreadNotifications = false;
+  late final NotificationConsumeTrigger _notificationTrigger;
 
   @override
   void initState() {
     super.initState();
+    _notificationTrigger = NotificationConsumeTrigger(
+      listenable: notificationBadgeController,
+      onTrigger: _onNotificationBadgeChanged,
+    );
     _load();
   }
 
   @override
   void dispose() {
+    _notificationTrigger.dispose();
     _highlightTimer?.cancel();
     super.dispose();
   }
@@ -81,6 +90,18 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
     }
   }
 
+  void _onNotificationBadgeChanged() {
+    final relevant = hasNotificationForEntities(
+      notificationBadgeController.unreadRecords,
+      const {'persetujuan_peminjaman'},
+    );
+    if (relevant && !_loading) {
+      _load();
+      return;
+    }
+    _scheduleUnreadConsume();
+  }
+
   void _scheduleUnreadConsume() {
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -93,33 +114,38 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
     if (!mounted || _tab != 'aktif' || _loading || _errorMessage != null) {
       return;
     }
+    if (_consumingUnreadNotifications) return;
+    _consumingUnreadNotifications = true;
+    try {
+      final visibleIds = _activeList.map((p) => p.id).toSet();
+      const entity = 'persetujuan_peminjaman';
+      final transactionIds = notificationBadgeController
+          .unreadRelatedIds(entity)
+          .where(visibleIds.contains)
+          .toList();
+      if (transactionIds.isEmpty) return;
 
-    final visibleIds = _activeList.map((p) => p.id).toSet();
-    const entity = 'persetujuan_peminjaman';
-    final transactionIds = notificationBadgeController
-        .unreadRelatedIds(entity)
-        .where(visibleIds.contains)
-        .toList();
-    if (transactionIds.isEmpty) return;
-
-    final notificationIds = notificationBadgeController.notificationIdsFor(
-      entity,
-      transactionIds,
-    );
-    if (!mounted) return;
-
-    setState(() {
-      _highlightedBorrowingIds
-        ..clear()
-        ..addAll(transactionIds);
-    });
-    _highlightTimer?.cancel();
-    _highlightTimer = Timer(const Duration(seconds: 4), () {
+      final notificationIds = notificationBadgeController.notificationIdsFor(
+        entity,
+        transactionIds,
+      );
       if (!mounted) return;
-      setState(_highlightedBorrowingIds.clear);
-    });
 
-    await notificationBadgeController.markRead(notificationIds);
+      setState(() {
+        _highlightedBorrowingIds
+          ..clear()
+          ..addAll(transactionIds);
+      });
+      _highlightTimer?.cancel();
+      _highlightTimer = Timer(const Duration(seconds: 4), () {
+        if (!mounted) return;
+        setState(_highlightedBorrowingIds.clear);
+      });
+
+      await notificationBadgeController.markRead(notificationIds);
+    } finally {
+      _consumingUnreadNotifications = false;
+    }
   }
 
   List<Peminjaman> get _activeList => _list
