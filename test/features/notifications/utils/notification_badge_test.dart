@@ -126,6 +126,43 @@ void main() {
     });
   });
 
+  group('hasNotificationForEntities', () {
+    test('hanya benar bila ada notifikasi belum dibaca untuk entity yang diminta', () {
+      final records = [
+        _record(id: 'n1', relatedEntity: 'persetujuan_peminjaman'),
+        _record(id: 'n2', relatedEntity: 'pengajuan_pengembalian'),
+        _record(id: 'n3', relatedEntity: 'lain'),
+        _record(id: 'n4'),
+      ];
+
+      expect(
+        hasNotificationForEntities(
+          records,
+          const {'persetujuan_peminjaman'},
+        ),
+        isTrue,
+      );
+      expect(
+        hasNotificationForEntities(records, const {'pengajuan_peminjaman'}),
+        isFalse,
+      );
+      expect(
+        hasNotificationForEntities(
+          records,
+          const {'persetujuan_peminjaman', 'pengajuan_pengembalian'},
+        ),
+        isTrue,
+      );
+      expect(
+        hasNotificationForEntities(
+          const [],
+          const {'persetujuan_peminjaman'},
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('selectNotificationIds', () {
     test('mengembalikan semua notifikasi untuk transaksi yang diberikan', () {
       final records = [
