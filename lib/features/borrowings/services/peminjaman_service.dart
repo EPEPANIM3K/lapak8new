@@ -4,6 +4,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:lapak8new/features/facilities/services/facility_stock_service.dart';
+import 'package:lapak8new/features/history/models/riwayat_status_akun.dart';
 import '../models/peminjaman.dart';
 
 class PeminjamanException implements Exception {
@@ -723,6 +724,38 @@ class PeminjamanService {
     } on PostgrestException catch (e) {
       throw PeminjamanException(
         'Gagal mengonfirmasi penyelesaian pembayaran: ${e.message}',
+      );
+    }
+  }
+
+  Future<List<RiwayatStatusAkun>> ambilRiwayatStatusAkun() {
+    return _ambilRiwayatStatusAkun();
+  }
+
+  Future<List<RiwayatStatusAkun>> ambilSemuaRiwayatStatusAkun() {
+    return _ambilRiwayatStatusAkun();
+  }
+
+  Future<List<RiwayatStatusAkun>> _ambilRiwayatStatusAkun() async {
+    try {
+      final rows = await _db
+          .from('riwayat_kejadian')
+          .select(
+            'id, aktor_id, jenis, deskripsi, alasan, nama_barang, lokasi, '
+            'created_at, peminjaman(peminjam_id, pengguna(nama_lengkap))',
+          )
+          .inFilter('jenis', ['suspend', 'unsuspend'])
+          .order('created_at', ascending: false);
+      return rows
+          .map(
+            (row) => RiwayatStatusAkun.fromMap(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList();
+    } on PostgrestException catch (e) {
+      throw PeminjamanException(
+        'Gagal memuat riwayat status akun: ${e.message}',
       );
     }
   }
