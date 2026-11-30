@@ -9,7 +9,6 @@ import 'package:lapak8new/features/history/screens/history_screen.dart';
 import 'package:lapak8new/features/profile/screens/profile_screen.dart';
 import 'package:lapak8new/features/qr/screens/qr_scanner_screen.dart';
 import 'package:lapak8new/features/chat/screens/chat_screen.dart';
-import 'package:lapak8new/features/notifications/screens/notifications_screen.dart';
 import 'package:lapak8new/features/splash/presentation/splash_screen.dart';
 import 'package:lapak8new/features/welcome/presentation/welcome_screen.dart';
 
@@ -95,10 +94,6 @@ final GoRouter appRouter = GoRouter(
                 ? state.extra as String
                 : null,
           ),
-        ),
-        GoRoute(
-          path: '/notifications',
-          builder: (_, __) => const NotificationsScreen(),
         ),
       ],
     ),
