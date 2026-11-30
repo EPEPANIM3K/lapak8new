@@ -141,10 +141,11 @@ void main() {
         final entities = match!
             .group(1)!
             .split(',')
-            .map((entity) => entity.trim())
+            .map((entity) => entity.trim().replaceAll("'", ''))
             .where((entity) => entity.isNotEmpty)
             .toList();
-        expect(entities, hasLength(6));
+        expect(entities, hasLength(7));
+        expect(entities, contains('keterlambatan_peminjaman'));
       },
     );
 

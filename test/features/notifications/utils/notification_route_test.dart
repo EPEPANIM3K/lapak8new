@@ -15,6 +15,7 @@ void main() {
       'penolakan_peminjaman',
       'pengambilan_peminjaman',
       'pengembalian_selesai',
+      'keterlambatan_peminjaman',
     ]) {
       expect(
         notificationRoute(relatedEntity: entity, isAdmin: false),
@@ -23,10 +24,21 @@ void main() {
     }
   });
 
-  test('unknown notifications open the notification list', () {
+  test('unknown notifications go home because the list page is gone', () {
     expect(
       notificationRoute(relatedEntity: 'unknown', isAdmin: false),
-      '/notifications',
+      '/',
+    );
+    expect(
+      notificationRoute(
+        relatedEntity: 'pengajuan_peminjaman',
+        isAdmin: false,
+      ),
+      '/',
+    );
+    expect(
+      notificationRoute(relatedEntity: 'keterlambatan_peminjaman', isAdmin: false),
+      '/borrowings',
     );
   });
 }

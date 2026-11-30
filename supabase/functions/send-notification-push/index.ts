@@ -18,6 +18,7 @@ const PUSHABLE_ENTITIES = [
   'penolakan_peminjaman',
   'pengambilan_peminjaman',
   'pengembalian_selesai',
+  'keterlambatan_peminjaman',
 ];
 
 const CHANNEL_ID = 'lapak8_notifications';
