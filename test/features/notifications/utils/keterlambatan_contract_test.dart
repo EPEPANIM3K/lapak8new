@@ -47,6 +47,7 @@ void main() {
       contains('UPDATE public.peminjaman SET keterlambatan_suspend_pada = now()'),
     );
     expect(sql, contains("jenis = 'suspend'"));
+    expect(sql, contains('v_disuspend'));
     expect(sql, contains('ALTER PUBLICATION supabase_realtime'));
   });
 

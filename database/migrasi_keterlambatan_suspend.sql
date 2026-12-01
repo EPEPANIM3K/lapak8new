@@ -46,6 +46,7 @@ DECLARE
   v_nama_lokasi text;
   v_pesan text;
   v_event_key text;
+  v_disuspend uuid[] := ARRAY[]::uuid[];
 BEGIN
   FOR v_peminjaman IN
     SELECT p.*
@@ -118,19 +119,25 @@ BEGIN
       UPDATE public.peminjaman SET keterlambatan_suspend_pada = now()
       WHERE id = v_peminjaman.id;
 
-      -- Sistem yang menyuspend: aktor_id = NULL (bukan admin/staf).
-      INSERT INTO public.riwayat_kejadian (
-        peminjaman_id, aktor_id, jenis, deskripsi, alasan, nama_barang, lokasi, created_at
-      ) VALUES (
-        v_peminjaman.id,
-        NULL,
-        'suspend',
-        'Akun disuspend oleh sistem karena keterlambatan pengembalian 72 jam. ' || v_pesan,
-        'Keterlambatan pengembalian 72 jam',
-        v_nama_barang,
-        v_nama_lokasi,
-        now()
-      );
+      -- Satu akun hanya ditulis satu baris suspend per job, walau beberapa
+      -- transaksinya sama-sama lewat 72 jam di jam yang sama.
+      IF NOT (v_peminjaman.peminjam_id = ANY(v_disuspend)) THEN
+        v_disuspend := array_append(v_disuspend, v_peminjaman.peminjam_id);
+
+        -- Sistem yang menyuspend: aktor_id = NULL (bukan admin/staf).
+        INSERT INTO public.riwayat_kejadian (
+          peminjaman_id, aktor_id, jenis, deskripsi, alasan, nama_barang, lokasi, created_at
+        ) VALUES (
+          v_peminjaman.id,
+          NULL,
+          'suspend',
+          'Akun disuspend oleh sistem karena keterlambatan pengembalian 72 jam. ' || v_pesan,
+          'Keterlambatan pengembalian 72 jam',
+          v_nama_barang,
+          v_nama_lokasi,
+          now()
+        );
+      END IF;
     END IF;
   END LOOP;
 END;
