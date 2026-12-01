@@ -19,6 +19,8 @@ const PUSHABLE_ENTITIES = [
   'pengambilan_peminjaman',
   'pengembalian_selesai',
   'keterlambatan_peminjaman',
+  'pembatalan_pengajuan_admin',
+  'pembatalan_pengajuan_user',
 ];
 
 const CHANNEL_ID = 'lapak8_notifications';
@@ -213,13 +215,21 @@ Deno.serve(async (req: Request) => {
   }
 
   const relatedEntity = text(record.related_entity);
+  const notificationId = text(record.id);
   if (!relatedEntity || !PUSHABLE_ENTITIES.includes(relatedEntity)) {
+    console.info('Notification push skipped: entity is not pushable', {
+      notification_id: notificationId,
+      related_entity: relatedEntity,
+    });
     return respond({ skipped: 'notification is not pushable' });
   }
 
-  const notificationId = text(record.id);
   const userId = text(record.user_id);
   if (!notificationId || !userId) {
+    console.info('Notification push skipped: missing recipient data', {
+      notification_id: notificationId,
+      related_entity: relatedEntity,
+    });
     return respond({ skipped: 'missing notification id or user id' });
   }
 
@@ -249,6 +259,10 @@ Deno.serve(async (req: Request) => {
     return respond({ error: 'Failed to read tokens' }, 500);
   }
   if ((tokens ?? []).length === 0) {
+    console.info('Notification push skipped: no Android tokens', {
+      notification_id: notificationId,
+      related_entity: relatedEntity,
+    });
     return respond({ sent: 0, skipped: 0, failed: 0 });
   }
 
@@ -299,5 +313,12 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  console.info('Notification push processing complete', {
+    notification_id: notificationId,
+    related_entity: relatedEntity,
+    sent,
+    skipped,
+    failed,
+  });
   return respond({ sent, skipped, failed }, failed > 0 ? 503 : 200);
 });

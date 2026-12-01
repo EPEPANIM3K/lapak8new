@@ -615,7 +615,7 @@ class _ItemCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          'Tersedia ${item.unitTersedia} dari ${item.totalUnit} unit',
+                          '${item.unitTersedia} item',
                           style: AppTextStyles.labelSm(
                             weight: FontWeight.w700,
                             color: inStock

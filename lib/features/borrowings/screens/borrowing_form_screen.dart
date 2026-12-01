@@ -122,26 +122,28 @@ class _BorrowingFormScreenState extends State<BorrowingFormScreen> {
     ),
     child: Scaffold(
       backgroundColor: _background,
-      body: SafeArea(child: Column(
-        children: [
-          SizedBox(
-            height: 56,
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: () => context.pop(),
-                ),
-                const Text(
-                  'Formulir Booking',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-                ),
-              ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            SizedBox(
+              height: 56,
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => context.pop(),
+                  ),
+                  const Text(
+                    'Formulir Booking',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Expanded(child: content),
-        ],
-      )),
+            Expanded(child: content),
+          ],
+        ),
+      ),
     ),
   );
 
@@ -2489,7 +2491,6 @@ class _BookingCalendarState extends State<_BookingCalendar> {
   static const _slate100 = Color(0xFFF1F5F9);
   static const _slate300 = Color(0xFFCBD5E1);
   static const _slate400 = Color(0xFF94A3B8);
-  static const _slate500 = Color(0xFF64748B);
   static const _slate600 = Color(0xFF475569);
   static const _emerald500 = Color(0xFF10B981);
   static const _rose500 = Color(0xFFF43F5E);
@@ -2647,21 +2648,6 @@ class _BookingCalendarState extends State<_BookingCalendar> {
                   ),
                 ),
                 icon: const Icon(Icons.chevron_right, color: _slate600),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: _slate100,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Text(
-                  'H+${widget.minDaysAhead} - H+${widget.maxDaysAhead}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: _slate500,
-                  ),
-                ),
               ),
             ],
           ),

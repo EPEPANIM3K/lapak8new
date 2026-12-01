@@ -212,6 +212,12 @@ class AuthProvider extends ChangeNotifier {
       );
       notifyListeners();
       return true;
+    } on PostgrestException catch (e) {
+      _error = e.code == '42703'
+          ? 'Skema database belum diperbarui. Jalankan '
+                'database/migrasi_keterlambatan_suspend.sql di Supabase SQL Editor.'
+          : 'Gagal memuat profil: $e';
+      return false;
     } catch (e) {
       _error = 'Gagal memuat profil: $e';
       return false;

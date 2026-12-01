@@ -365,7 +365,7 @@ class PeminjamanService {
   }
 
   // -------------------------------------------------------------------------
-  // Ambil riwayat peminjaman selesai untuk admin (dikembalikan & terlambat)
+  // Ambil riwayat peminjaman admin, termasuk ditolak dan dibatalkan
   // -------------------------------------------------------------------------
   Future<List<Peminjaman>> ambilSemuaRiwayat({
     int halaman = 0,
@@ -393,7 +393,12 @@ class PeminjamanService {
               )
             )
           ''')
-          .inFilter('status', ['dikembalikan', 'terlambat'])
+          .inFilter('status', [
+            'dikembalikan',
+            'terlambat',
+            'ditolak',
+            'dibatalkan',
+          ])
           .order('created_at', ascending: false)
           .range(halaman * perHalaman, (halaman + 1) * perHalaman - 1);
 

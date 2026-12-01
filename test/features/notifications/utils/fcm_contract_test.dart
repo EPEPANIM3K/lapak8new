@@ -127,6 +127,15 @@ void main() {
         expect(functionCode, contains("schema !== 'public'"));
         expect(functionCode, contains('length === 0'));
         expect(
+          functionCode,
+          contains('Notification push skipped: entity is not pushable'),
+        );
+        expect(
+          functionCode,
+          contains('Notification push skipped: no Android tokens'),
+        );
+        expect(functionCode, contains('Notification push processing complete'));
+        expect(
           functionCode.indexOf("from('fcm_push_log').insert"),
           lessThan(functionCode.indexOf('await sendFcm(')),
         );
@@ -144,8 +153,10 @@ void main() {
             .map((entity) => entity.trim().replaceAll("'", ''))
             .where((entity) => entity.isNotEmpty)
             .toList();
-        expect(entities, hasLength(7));
+        expect(entities, hasLength(9));
         expect(entities, contains('keterlambatan_peminjaman'));
+        expect(entities, contains('pembatalan_pengajuan_admin'));
+        expect(entities, contains('pembatalan_pengajuan_user'));
       },
     );
 

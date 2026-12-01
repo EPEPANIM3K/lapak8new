@@ -117,6 +117,71 @@ peminjaman aktif—jumlah fisik tidak ditambah lagi agar stok tidak berlipat.
 Barang rusak atau hilang mengurangi kapasitas fisik; perubahan atau penambahan
 stok selanjutnya dilakukan melalui pengelolaan fasilitas.
 
+### Pengajuan kedaluwarsa setelah satu jam
+
+Setelah `databasefix.sql`, `migrasi_pengembalian_workflow.sql`, dan
+`migrasi_notifikasi_badge_highlight.sql` diterapkan, jalankan
+`migrasi_kedaluwarsa_pengajuan.sql` melalui **Supabase Dashboard → SQL Editor**
+pada project aplikasi. Pengajuan yang belum disetujui akan diubah menjadi
+`dibatalkan` oleh job tiap menit setelah batas satu jam; baris peminjaman dan
+riwayatnya tetap disimpan. Migrasi juga mencegah persetujuan setelah batas itu.
+
+Trigger pembatalan membuat satu record notifikasi per admin/staf aktif yang
+mengaktifkan notifikasi, serta satu record untuk peminjam. Kedua entity
+`pembatalan_pengajuan_admin` dan `pembatalan_pengajuan_user` termasuk allowlist
+push. Webhook `public.notifications` harus aktif untuk event **INSERT**.
+Setelah perubahan Edge Function, deploy ulang:
+
+```powershell
+supabase functions deploy send-notification-push --project-ref <PROJECT_REF>
+```
+
+Untuk membandingkan record notifikasi dengan push yang tercatat:
+
+```sql
+SELECT
+  n.related_entity,
+  p.peran,
+  count(DISTINCT n.id) AS notification_count,
+  count(DISTINCT l.notification_id) AS logged_push_count
+FROM public.notifications AS n
+JOIN public.pengguna AS p ON p.id = n.user_id
+LEFT JOIN public.fcm_push_log AS l ON l.notification_id = n.id
+WHERE n.related_entity IN (
+  'pembatalan_pengajuan_admin',
+  'pembatalan_pengajuan_user'
+)
+  AND n.created_at >= now() - INTERVAL '24 hours'
+GROUP BY n.related_entity, p.peran
+ORDER BY n.related_entity, p.peran;
+```
+
+Jika record notifikasi ada tetapi `logged_push_count` nol, periksa log
+Edge Function untuk alasan skip, token Android penerima, dan konfigurasi FCM.
+
+### Pengingat keterlambatan dan suspend otomatis
+
+Setelah `databasefix.sql`, `migrasi_pengembalian_workflow.sql`, dan
+`migrasi_notifikasi_badge_highlight.sql` diterapkan, jalankan
+`migrasi_keterlambatan_suspend.sql` melalui **Supabase Dashboard → SQL Editor**
+pada project yang digunakan aplikasi. Migrasi ini menambahkan kolom
+`pengguna.blokir_keterangan` dan penanda suspend, memperbarui RPC, mengaktifkan
+Realtime untuk tabel `pengguna`, serta menjadwalkan proses keterlambatan tiap
+jam. Tanpa migrasi ini, login akan gagal dengan error PostgreSQL `42703` karena
+kolom `blokir_keterangan` belum tersedia.
+
+Verifikasi kolom setelah migrasi berhasil:
+
+```sql
+SELECT column_name
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name = 'pengguna'
+  AND column_name = 'blokir_keterangan';
+```
+
+Pastikan hasilnya berisi satu baris.
+
 Bukti yang diunggah sebelum migrasi ini masih berada di server penyimpanan
 lama dan tidak otomatis dipindahkan. Jika perlu mempertahankan akses ke berkas
 lama, salin berkas tersebut ke bucket `return-documentation` dan perbarui

@@ -6,6 +6,10 @@ String notificationRoute({
     case 'pengajuan_peminjaman':
     case 'pengajuan_pengembalian':
       return isAdmin ? '/admin/borrowings' : '/';
+    case 'pembatalan_pengajuan_admin':
+      return isAdmin ? '/admin/history' : '/';
+    case 'pembatalan_pengajuan_user':
+      return '/borrowings';
     case 'persetujuan_peminjaman':
     case 'penolakan_peminjaman':
     case 'pengambilan_peminjaman':

@@ -22,11 +22,8 @@ class ManageUsersScreen extends StatefulWidget {
 
 class _ManageUsersScreenState extends State<ManageUsersScreen>
     with AdminRouteRefresh<ManageUsersScreen> {
-  static const _pageSize = 10;
-
   _UserFilter _filter = _UserFilter.all;
   String _query = '';
-  int _page = 1;
   int _requestId = 0;
   List<AppUser> _users = const [];
   UserStats _stats = const UserStats(students: 0, staff: 0, suspended: 0);
@@ -37,8 +34,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen>
   Timer? _searchTimer;
   Future<void>? _loadFuture;
   bool _reloadAfterCurrent = false;
-
-  int get _totalPages => _total == 0 ? 1 : (_total / _pageSize).ceil();
 
   @override
   void initState() {
@@ -86,8 +81,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen>
       final results = await Future.wait([
         userRepository.fetchUsers(
           query: _query,
-          page: _page - 1,
-          pageSize: _pageSize,
           peran: _filter == _UserFilter.student ? 'siswa' : null,
           peranList: _filter == _UserFilter.teacher ? ['guru', 'staf'] : null,
           suspended: _filter == _UserFilter.suspended ? true : null,
@@ -95,10 +88,10 @@ class _ManageUsersScreenState extends State<ManageUsersScreen>
         userRepository.fetchStats(),
       ]);
       if (!mounted || requestId != _requestId) return;
-      final page = results[0] as UserPage;
+      final users = results[0] as List<AppUser>;
       setState(() {
-        _users = page.items;
-        _total = page.total;
+        _users = users;
+        _total = users.length;
         _stats = results[1] as UserStats;
         _loading = false;
         _hasLoaded = true;
@@ -115,7 +108,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen>
   void _search(String value) {
     _searchTimer?.cancel();
     _query = value;
-    _page = 1;
     _searchTimer = Timer(
       const Duration(milliseconds: 350),
       () => _load(queueIfBusy: true),
@@ -123,10 +115,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen>
   }
 
   void _selectFilter(_UserFilter filter) {
-    setState(() {
-      _filter = filter;
-      _page = 1;
-    });
+    setState(() => _filter = filter);
     _load(queueIfBusy: true);
   }
 
@@ -481,15 +470,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen>
                 ),
                 const SizedBox(height: 16),
               ],
-            const SizedBox(height: 4),
-            _Pagination(
-              page: _page,
-              totalPages: _totalPages,
-              onChanged: (page) {
-                setState(() => _page = page);
-                _load(queueIfBusy: true);
-              },
-            ),
           ],
         ),
       ),
@@ -807,70 +787,6 @@ class _ActionButton extends StatelessWidget {
           shape: const StadiumBorder(),
         ),
       ),
-    );
-  }
-}
-
-class _Pagination extends StatelessWidget {
-  const _Pagination({
-    required this.page,
-    required this.totalPages,
-    required this.onChanged,
-  });
-
-  final int page;
-  final int totalPages;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final firstPage = totalPages <= 5
-        ? 1
-        : (page - 2).clamp(1, totalPages - 4).toInt();
-    final visiblePages = List<int>.generate(
-      totalPages < 5 ? totalPages : 5,
-      (index) => firstPage + index,
-    );
-
-    Widget pageButton(int value) => GestureDetector(
-      onTap: value == page ? null : () => onChanged(value),
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: value == page
-              ? AppColors.primary
-              : AppColors.surfaceContainerLowest,
-          shape: BoxShape.circle,
-          boxShadow: value == page ? null : AppShadows.sm,
-        ),
-        child: Text(
-          '$value',
-          style: AppTextStyles.labelMd(
-            weight: FontWeight.w700,
-            color: value == page ? AppColors.onPrimary : AppColors.onSurface,
-          ),
-        ),
-      ),
-    );
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        IconButton(
-          onPressed: page > 1 ? () => onChanged(page - 1) : null,
-          icon: const Icon(Symbols.chevron_left),
-        ),
-        for (final value in visiblePages) ...[
-          pageButton(value),
-          const SizedBox(width: 8),
-        ],
-        IconButton(
-          onPressed: page < totalPages ? () => onChanged(page + 1) : null,
-          icon: const Icon(Symbols.chevron_right),
-        ),
-      ],
     );
   }
 }

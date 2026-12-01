@@ -84,7 +84,9 @@ class _AdminShellState extends State<AdminShell> {
               builder: (context, _) => AdminBottomNav(
                 currentIndex: _currentIndex,
                 aktivitasBadgeCount:
-                    notificationBadgeController.unreadCount,
+                    notificationBadgeController.adminActivityUnreadCount,
+                riwayatBadgeCount:
+                    notificationBadgeController.adminHistoryUnreadCount,
                 onTap: (_) {},
               ),
             ),

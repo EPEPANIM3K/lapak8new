@@ -103,6 +103,10 @@ ORDER BY diperbarui_pada DESC;
 
 ## 6. Urutan uji dua akun/perangkat
 
+Sebelum menguji pembatalan, pastikan
+`database/migrasi_kedaluwarsa_pengajuan.sql` sudah diterapkan; migrasi tersebut
+membuat record notifikasi saat pengajuan dibatalkan.
+
 1. Login sebagai user peminjam di device A, pastikan ada baris token Android.
 2. Login sebagai admin/staf di device B, pastikan ada baris token Android.
 3. User mengajukan peminjaman baru → device B menerima notifikasi tray; badge
@@ -111,10 +115,12 @@ ORDER BY diperbarui_pada DESC;
 5. User mengajukan pengembalian → device B menerima push; buka tab Pengembalian
    → highlight dan badge turun.
 6. Admin menyetujui pinjaman → device A menerima push; badge **Pinjaman** bertambah.
-7. User membuka tab Aktif → highlight ±4 detik, badge hilang.
-8. Restart aplikasi → tidak ada notifikasi lama yang muncul ulang.
-9. Ajukan dua kali dengan payload webhook retry/disengaja dipanggil ulang →
-   tabel `fcm_push_log` memastikan hanya satu push per `notification_id` + token.
+7. User membatalkan pengajuan yang masih menunggu → admin/staf menerima push
+   pembatalan pada device yang tokennya terdaftar.
+8. User membuka tab Aktif → highlight ±4 detik, badge hilang.
+9. Restart aplikasi → tidak ada notifikasi lama yang muncul ulang.
+10. Ajukan dua kali dengan payload webhook retry/disengaja dipanggil ulang →
+    tabel `fcm_push_log` memastikan hanya satu push per `notification_id` + token.
 
 ## 7. Rollback
 
@@ -130,5 +136,9 @@ Untuk menghentikan pengiriman sementara tanpa mematikan webhook, hapus secret
 - `google-services.json` dan service account JSON tidak boleh masuk Git.
 - `PUSH_WEBHOOK_SECRET` hanya disimpan sebagai Supabase secret dan header webhook.
 - Token FCM disimpan per `user_id`; RLS membatasi akses pemiliknya.
-- Hanya tiga `related_entity` yang dikirim: `pengajuan_peminjaman`,
-  `pengajuan_pengembalian`, `persetujuan_peminjaman`.
+- `related_entity` yang diizinkan push:
+  `pengajuan_peminjaman`, `pengajuan_pengembalian`,
+  `persetujuan_peminjaman`, `penolakan_peminjaman`,
+  `pengambilan_peminjaman`, `pengembalian_selesai`,
+  `keterlambatan_peminjaman`, `pembatalan_pengajuan_admin`, dan
+  `pembatalan_pengajuan_user`.

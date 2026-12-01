@@ -6,6 +6,7 @@ const userBorrowingNotificationEntities = <String>{
   'pengambilan_peminjaman',
   'pengembalian_selesai',
   'keterlambatan_peminjaman',
+  'pembatalan_pengajuan_user',
 };
 
 const adminActivityNotificationEntities = <String>{
@@ -19,6 +20,11 @@ String? preferredUnreadAdminEntity(Iterable<NotificationRecord> records) {
     (record) => record.relatedEntity == 'pengajuan_pengembalian',
   )) {
     return 'pengajuan_pengembalian';
+  }
+  if (unread.any(
+    (record) => record.relatedEntity == 'pembatalan_pengajuan_admin',
+  )) {
+    return 'pembatalan_pengajuan_admin';
   }
   if (unread.any((record) => record.relatedEntity == 'pengajuan_peminjaman')) {
     return 'pengajuan_peminjaman';
@@ -109,6 +115,25 @@ List<String> selectNotificationIdsForEntities({
     if (id != null && ids.contains(id)) {
       result.add(record.id);
     }
+  }
+  return result;
+}
+
+List<String> selectUnreadNotificationIdsForEntities({
+  required Iterable<NotificationRecord> records,
+  required Set<String> entities,
+}) {
+  final seen = <String>{};
+  final result = <String>[];
+
+  for (final record in records) {
+    if (record.sudahDibaca ||
+        !entities.contains(record.relatedEntity) ||
+        record.id.isEmpty ||
+        !seen.add(record.id)) {
+      continue;
+    }
+    result.add(record.id);
   }
 
   return result;

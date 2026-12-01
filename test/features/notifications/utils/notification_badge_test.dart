@@ -70,6 +70,22 @@ void main() {
       expect(preferredUnreadAdminEntity(records), 'pengajuan_pengembalian');
     });
 
+    test('pembatalan pengajuan membuka riwayat admin', () {
+      final records = [
+        _record(id: 'n1', relatedEntity: 'pembatalan_pengajuan_admin'),
+      ];
+
+      expect(preferredUnreadAdminEntity(records), 'pembatalan_pengajuan_admin');
+      expect(
+        adminActivityNotificationEntities,
+        isNot(contains('pembatalan_pengajuan_admin')),
+      );
+      expect(
+        userBorrowingNotificationEntities,
+        contains('pembatalan_pengajuan_user'),
+      );
+    });
+
     test('mengembalikan null bila semua sudah dibaca', () {
       final records = [
         _record(
@@ -84,6 +100,32 @@ void main() {
   });
 
   group('countUnreadNotifications', () {
+    test('memisahkan badge aktivitas admin dari notifikasi riwayat', () {
+      final records = [
+        _record(id: 'activity-loan', relatedEntity: 'pengajuan_peminjaman'),
+        _record(id: 'activity-return', relatedEntity: 'pengajuan_pengembalian'),
+        _record(
+          id: 'history-cancel',
+          relatedEntity: 'pembatalan_pengajuan_admin',
+        ),
+      ];
+
+      expect(
+        countUnreadNotifications(
+          records,
+          entities: adminActivityNotificationEntities,
+        ),
+        2,
+      );
+      expect(
+        countUnreadNotifications(
+          records,
+          entities: const {'pembatalan_pengajuan_admin'},
+        ),
+        1,
+      );
+    });
+
     test('menghitung hanya notifikasi peminjaman user yang belum dibaca', () {
       final records = [
         _record(id: 'n1', relatedEntity: 'persetujuan_peminjaman'),
@@ -227,6 +269,33 @@ void main() {
 
       expect(transactionIds, ['loan-1']);
       expect(notificationIds, ['approval-1', 'returned-1']);
+    });
+  });
+
+  group('unread activity notification selection', () {
+    test('includes unread entity notifications even without related IDs', () {
+      final records = [
+        _record(
+          id: 'visible',
+          relatedEntity: 'pengajuan_pengembalian',
+          relatedId: 'loan-1',
+        ),
+        _record(id: 'no-related-id', relatedEntity: 'pengajuan_pengembalian'),
+        _record(id: 'other-entity', relatedEntity: 'persetujuan_peminjaman'),
+        _record(
+          id: 'already-read',
+          relatedEntity: 'pengajuan_pengembalian',
+          sudahDibaca: true,
+        ),
+      ];
+
+      expect(
+        selectUnreadNotificationIdsForEntities(
+          records: records,
+          entities: adminActivityNotificationEntities,
+        ),
+        ['visible', 'no-related-id'],
+      );
     });
   });
 
