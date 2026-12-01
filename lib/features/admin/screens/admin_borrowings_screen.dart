@@ -128,6 +128,7 @@ class _Return {
     this.itemId,
     this.returnRequestedAt,
     this.dueAt,
+    required this.isLate,
     this.inspection,
   });
 
@@ -147,6 +148,7 @@ class _Return {
   final String? itemId;
   final DateTime? returnRequestedAt;
   final DateTime? dueAt;
+  final bool isLate;
   final PemeriksaanPengembalian? inspection;
 }
 
@@ -256,7 +258,7 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
       _loansError = null;
     });
     try {
-      final peminjaman = await _svc.ambilSemuaPeminjaman();
+      final peminjaman = await _loadAllBorrowings();
       if (!mounted) return;
       setState(() {
         _borrowings = peminjaman;
@@ -318,6 +320,19 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
         _loansError =
             'Gagal memuat aktivitas peminjaman. Periksa koneksi, lalu coba lagi.';
       });
+    }
+  }
+
+  Future<List<Peminjaman>> _loadAllBorrowings() async {
+    const pageSize = 100;
+    final borrowings = <Peminjaman>[];
+    for (var page = 0; ; page++) {
+      final result = await _svc.ambilSemuaPeminjaman(
+        halaman: page,
+        perHalaman: pageSize,
+      );
+      borrowings.addAll(result);
+      if (result.length < pageSize) return borrowings;
     }
   }
 
@@ -424,16 +439,22 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
   }
 
   _Loan _toLoan(Peminjaman p) {
-    final status = switch (p.status) {
-      StatusPeminjaman.menungguPersetujuan => _LoanStatus.waiting,
-      StatusPeminjaman.disetujui => _LoanStatus.approved,
-      StatusPeminjaman.dipinjam => _LoanStatus.borrowed,
-      StatusPeminjaman.dikembalikan => _LoanStatus.done,
-      StatusPeminjaman.ditolak => _LoanStatus.rejected,
-      StatusPeminjaman.dibatalkan => _LoanStatus.cancelled,
-      StatusPeminjaman.terlambat => _LoanStatus.late,
-      _ => _LoanStatus.waiting,
-    };
+    final isLate = p.isTerlambat;
+    final isActiveLoan =
+        p.status == StatusPeminjaman.dipinjam ||
+        p.status == StatusPeminjaman.terlambat;
+    final status = isLate && isActiveLoan
+        ? _LoanStatus.late
+        : switch (p.status) {
+            StatusPeminjaman.menungguPersetujuan => _LoanStatus.waiting,
+            StatusPeminjaman.disetujui => _LoanStatus.approved,
+            StatusPeminjaman.dipinjam => _LoanStatus.borrowed,
+            StatusPeminjaman.dikembalikan => _LoanStatus.done,
+            StatusPeminjaman.ditolak => _LoanStatus.rejected,
+            StatusPeminjaman.dibatalkan => _LoanStatus.cancelled,
+            StatusPeminjaman.terlambat => _LoanStatus.late,
+            _ => _LoanStatus.waiting,
+          };
     final namaItem = p.items.isNotEmpty
         ? p.items.first.namaFasilitasSnapshot
         : '—';
@@ -460,9 +481,7 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
       note: p.alasanPenolakan,
       avatarUrl: p.fotoUrlPeminjam,
       borrowingId: p.id,
-      isLate:
-          p.status == StatusPeminjaman.terlambat ||
-          DateTime.now().isAfter(p.estimasiKembaliPada),
+      isLate: isLate,
     );
   }
 
@@ -514,6 +533,7 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
       itemId: firstItem?.id,
       returnRequestedAt: p.dimintaKembaliPada,
       dueAt: p.estimasiKembaliPada,
+      isLate: p.isTerlambat,
       inspection: inspection,
     );
   }
@@ -2381,6 +2401,12 @@ class _ConditionInspectionSheetState extends State<_ConditionInspectionSheet> {
   bool get _hasViolation => _condition != 'baik';
   bool get _requiresDescription =>
       _condition == 'rusak' || _condition == 'hilang';
+
+  @override
+  void initState() {
+    super.initState();
+    _condition = widget.item.isLate ? 'terlambat' : 'baik';
+  }
 
   @override
   void dispose() {

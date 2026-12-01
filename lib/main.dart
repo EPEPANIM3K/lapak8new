@@ -15,6 +15,7 @@ import 'features/notifications/controllers/fcm_notification_controller.dart';
 import 'features/notifications/controllers/fcm_token_controller.dart';
 import 'features/notifications/controllers/notification_badge_controller.dart';
 import 'features/notifications/controllers/account_status_controller.dart';
+import 'shared/widgets/motion_blur.dart';
 
 final fcmTokenController = FcmTokenController();
 
@@ -85,8 +86,19 @@ class Lapak8App extends StatelessWidget {
         fontFamily: 'Outfit',
         scaffoldBackgroundColor: AppColors.surface,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2563EB)),
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: MotionBlurPageTransitionsBuilder(),
+            TargetPlatform.iOS: MotionBlurPageTransitionsBuilder(),
+            TargetPlatform.linux: MotionBlurPageTransitionsBuilder(),
+            TargetPlatform.macOS: MotionBlurPageTransitionsBuilder(),
+            TargetPlatform.windows: MotionBlurPageTransitionsBuilder(),
+            TargetPlatform.fuchsia: MotionBlurPageTransitionsBuilder(),
+          },
+        ),
       ),
-      builder: (context, child) => AdaptiveToolbarHost(child: child!),
+      builder: (context, child) =>
+          MotionBlurScrollHost(child: AdaptiveToolbarHost(child: child!)),
       routerConfig: appRouter,
     );
   }

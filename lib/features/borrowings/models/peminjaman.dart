@@ -325,6 +325,19 @@ class Peminjaman {
     _ => 'Lainnya',
   };
 
+  bool get isTerlambat {
+    if (status == StatusPeminjaman.terlambat) return true;
+
+    final waktuPengembalian = dimintaKembaliPada ?? dikembalikanPada;
+    if (waktuPengembalian != null) {
+      return waktuPengembalian.isAfter(estimasiKembaliPada);
+    }
+
+    return (status == StatusPeminjaman.dipinjam ||
+            status == StatusPeminjaman.menungguPengembalian) &&
+        DateTime.now().isAfter(estimasiKembaliPada);
+  }
+
   factory Peminjaman.fromMap(Map<String, dynamic> map) {
     DateTime? tanggal(String key) {
       final v = map[key];

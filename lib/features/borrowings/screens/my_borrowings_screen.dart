@@ -769,6 +769,8 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
     final isReturnRequest =
         p.status == StatusPeminjaman.dipinjam ||
         p.status == StatusPeminjaman.terlambat;
+    final isLate = p.isTerlambat;
+    final isLateReturnAction = isLate && isReturnRequest;
     final isReturnQr = p.status == StatusPeminjaman.menungguPengembalian;
     final isPenalty = p.status == StatusPeminjaman.pelanggaran;
     final isWaitingAdminConfirmation =
@@ -776,41 +778,48 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
         p.pemeriksaanPengembalian?.statusPembayaran ==
             'menunggu_konfirmasi_admin';
     final image = p.items.isNotEmpty ? p.items.first.fotoUrl : null;
-    final statusBadge = switch (p.status) {
-      StatusPeminjaman.dipinjam => _statusPill(
-        'Sedang Dipinjam',
-        cSurfaceContainer,
-        cPrimary,
-        Icons.inventory_2_outlined,
-      ),
-      StatusPeminjaman.terlambat => _statusPill(
-        'Terlambat',
-        cErrorContainer,
-        cOnErrorContainer,
-        Icons.warning_amber_rounded,
-      ),
-      StatusPeminjaman.menungguPengembalian => _statusPill(
-        'Menunggu Pengembalian',
-        cSecondaryContainer,
-        cOnSecondaryContainer,
-        Icons.assignment_return_outlined,
-      ),
-      StatusPeminjaman.pelanggaran =>
-        isWaitingAdminConfirmation
-            ? _statusPill(
-                'Menunggu Konfirmasi Admin',
-                cSurfaceContainer,
-                cSecondary,
-                Icons.hourglass_top,
-              )
-            : _statusPill(
-                'Pelanggaran',
-                cErrorContainer,
-                cOnErrorContainer,
-                Icons.warning_amber_rounded,
-              ),
-      _ => _statusApproved(),
-    };
+    final statusBadge = isLateReturnAction
+        ? _statusPill(
+            'Terlambat',
+            cErrorContainer,
+            cOnErrorContainer,
+            Icons.warning_amber_rounded,
+          )
+        : switch (p.status) {
+            StatusPeminjaman.dipinjam => _statusPill(
+              'Sedang Dipinjam',
+              cSurfaceContainer,
+              cPrimary,
+              Icons.inventory_2_outlined,
+            ),
+            StatusPeminjaman.terlambat => _statusPill(
+              'Terlambat',
+              cErrorContainer,
+              cOnErrorContainer,
+              Icons.warning_amber_rounded,
+            ),
+            StatusPeminjaman.menungguPengembalian => _statusPill(
+              'Menunggu Pengembalian',
+              cSecondaryContainer,
+              cOnSecondaryContainer,
+              Icons.assignment_return_outlined,
+            ),
+            StatusPeminjaman.pelanggaran =>
+              isWaitingAdminConfirmation
+                  ? _statusPill(
+                      'Menunggu Konfirmasi Admin',
+                      cSurfaceContainer,
+                      cSecondary,
+                      Icons.hourglass_top,
+                    )
+                  : _statusPill(
+                      'Pelanggaran',
+                      cErrorContainer,
+                      cOnErrorContainer,
+                      Icons.warning_amber_rounded,
+                    ),
+            _ => _statusApproved(),
+          };
 
     return _cardWrapper(
       highlight: _highlightedBorrowingIds.contains(p.id),
@@ -828,9 +837,12 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
         const SizedBox(height: 12),
         _scheduleBox(
           'Jadwal Penggunaan',
-          '${_formatDate(p.mulaiPada)} • ${_formatTime(p.mulaiPada)} - ${_formatTime(p.estimasiKembaliPada)} WIB',
-          cPrimary,
-          Icons.calendar_today,
+          isLate
+              ? 'Terlambat'
+              : '${_formatDate(p.mulaiPada)} • ${_formatTime(p.mulaiPada)} - ${_formatTime(p.estimasiKembaliPada)} WIB',
+          isLate ? cError : cPrimary,
+          isLate ? Icons.warning_amber_rounded : Icons.calendar_today,
+          valueColor: isLate ? cError : cOnSurface,
         ),
         if (isPenalty && p.pemeriksaanPengembalian != null) ...[
           const SizedBox(height: 12),
@@ -886,6 +898,8 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
               backgroundColor: isWaitingAdminConfirmation
                   ? cSurfaceHigh
                   : isPenalty
+                  ? cError
+                  : isLateReturnAction
                   ? cError
                   : cPrimaryContainer,
               foregroundColor: isWaitingAdminConfirmation
@@ -1571,45 +1585,46 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
     ],
   );
 
-  Widget _scheduleBox(String label, String value, Color color, IconData icon) =>
-      Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: cSurfaceLow,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: cOnSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: cOnSurface,
-                    ),
-                  ),
-                ],
+  Widget _scheduleBox(
+    String label,
+    String value,
+    Color color,
+    IconData icon, {
+    Color? valueColor,
+  }) => Container(
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: cSurfaceLow,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        Icon(icon, color: color, size: 22),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(fontSize: 10, color: cOnSurfaceVariant),
               ),
-            ),
-          ],
+              const SizedBox(height: 1),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ).copyWith(color: valueColor ?? cOnSurface),
+              ),
+            ],
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _stepDone(String title, String subtitle) => _stepRow(
     color: cPrimaryContainer,

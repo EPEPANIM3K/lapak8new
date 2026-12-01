@@ -2,6 +2,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lapak8new/features/borrowings/models/peminjaman.dart';
 
 void main() {
+  test('detects overdue loans and uses the actual return request time', () {
+    expect(
+      _borrowing(status: 'dipinjam', dueAt: '2026-01-01T12:00:00Z').isTerlambat,
+      isTrue,
+    );
+    expect(
+      _borrowing(
+        status: 'menunggu_pengembalian',
+        dueAt: '2026-01-01T12:00:00Z',
+        returnRequestedAt: '2026-01-01T11:59:00Z',
+      ).isTerlambat,
+      isFalse,
+    );
+    expect(
+      _borrowing(
+        status: 'menunggu_pengembalian',
+        dueAt: '2026-01-01T12:00:00Z',
+        returnRequestedAt: '2026-01-01T12:01:00Z',
+      ).isTerlambat,
+      isTrue,
+    );
+  });
+
   test('treats room category case-insensitively', () {
     for (final category in ['Ruangan', 'ruangan', 'RuanGan', ' ruangan ']) {
       final facility = FasilitasRingkas(
@@ -161,5 +184,25 @@ void main() {
       expect(inspection.labelHasil, entry.value.$2);
       expect(inspection.labelDenda, entry.value.$3);
     }
+  });
+}
+
+Peminjaman _borrowing({
+  required String status,
+  required String dueAt,
+  String? returnRequestedAt,
+}) {
+  return Peminjaman.fromMap({
+    'id': 'booking-id',
+    'kode_booking': 'LPK-20261201-12345',
+    'peminjam_id': 'user-id',
+    'kategori': 'praktik',
+    'nama_kegiatan': 'Kegiatan kelas',
+    'mulai_pada': '2026-01-01T09:00:00Z',
+    'estimasi_kembali_pada': dueAt,
+    'status': status,
+    'diajukan_pada': '2025-12-31T08:00:00Z',
+    'dibuat_pada': '2025-12-31T08:00:00Z',
+    if (returnRequestedAt != null) 'return_requested_at': returnRequestedAt,
   });
 }

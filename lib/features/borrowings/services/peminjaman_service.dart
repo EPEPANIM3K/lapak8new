@@ -305,6 +305,7 @@ class PeminjamanService {
 
       final rows = await query
           .order('created_at', ascending: false)
+          .order('id')
           .range(halaman * perHalaman, (halaman + 1) * perHalaman - 1);
 
       return rows.map<Peminjaman>(Peminjaman.fromMap).toList();
