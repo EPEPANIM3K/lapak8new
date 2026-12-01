@@ -72,20 +72,12 @@ class FacilityFormScreen extends StatefulWidget {
 class _FacilityFormScreenState extends State<FacilityFormScreen> {
   static const int _maxBytes = 10 * 1024 * 1024; // 10 MB
 
-  static const List<String> _fallbackLocations = [
-    'Studio MM Lt. 2',
-    'Sarpras Gedung A',
-    'Gudang Sarpras',
-    'Lab RPL 1',
-    'Lab Jaringan',
-  ];
-
   final _formKey = GlobalKey<FormState>();
   final _picker = MediaPickerService();
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _categoryCtrl;
-  late String? _location;
+  late final TextEditingController _locationCtrl;
   late int _units;
   Uint8List? _imageBytes;
   String? _imageFileName;
@@ -93,20 +85,6 @@ class _FacilityFormScreenState extends State<FacilityFormScreen> {
   bool _removePhoto = false;
 
   bool get _isEdit => widget.initial != null;
-
-  List<String> get _locationNames {
-    final names = widget.locations.isNotEmpty
-        ? widget.locations.map((l) => l.nama).toList()
-        : [..._fallbackLocations];
-    final initialLoc = widget.initial?.location;
-    if (initialLoc != null &&
-        initialLoc.isNotEmpty &&
-        initialLoc != '-' &&
-        !names.contains(initialLoc)) {
-      names.insert(0, initialLoc);
-    }
-    return names;
-  }
 
   String? _findLocationId(String name) {
     for (final loc in widget.locations) {
@@ -121,9 +99,9 @@ class _FacilityFormScreenState extends State<FacilityFormScreen> {
     final d = widget.initial;
     _nameCtrl = TextEditingController(text: d?.name ?? '');
     _categoryCtrl = TextEditingController(text: d?.category ?? '');
-    _location = (d?.location.isNotEmpty ?? false) && d!.location != '-'
-        ? d.location
-        : null;
+    _locationCtrl = TextEditingController(
+      text: d?.location == '-' ? '' : d?.location ?? '',
+    );
     _units = d?.units ?? 1;
     _imageBytes = d?.imageBytes;
     _imageFileName = d?.imageFileName;
@@ -134,6 +112,7 @@ class _FacilityFormScreenState extends State<FacilityFormScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _categoryCtrl.dispose();
+    _locationCtrl.dispose();
     super.dispose();
   }
 
@@ -212,7 +191,7 @@ class _FacilityFormScreenState extends State<FacilityFormScreen> {
 
   void _submit() {
     if (!mounted) return;
-    final loc = _location!;
+    final loc = _locationCtrl.text.trim();
     Navigator.of(context).pop(
       FacilityFormData(
         name: _nameCtrl.text.trim(),
@@ -290,25 +269,20 @@ class _FacilityFormScreenState extends State<FacilityFormScreen> {
                     'Lokasi Penyimpanan / Peminjaman',
                     required: true,
                   ),
-                  DropdownButtonFormField<String>(
-                    initialValue: _location,
-                    isExpanded: true,
-                    icon: const Icon(
-                      Symbols.keyboard_arrow_down,
-                      color: AppColors.slate600,
-                    ),
+                  TextFormField(
+                    key: const Key('facility-location-field'),
+                    controller: _locationCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
                     decoration: _decoration(
-                      hint: 'Pilih lokasi',
+                      hint: 'Masukkan lokasi',
                       icon: Symbols.location_on,
                     ),
                     style: AppTextStyles.bodyMd(color: AppColors.onSurface),
-                    borderRadius: BorderRadius.circular(16),
-                    items: [
-                      for (final l in _locationNames)
-                        DropdownMenuItem(value: l, child: Text(l)),
-                    ],
-                    onChanged: (v) => setState(() => _location = v),
-                    validator: (v) => v == null ? 'Lokasi wajib dipilih' : null,
+                    validator: (value) =>
+                        (value == null || value.trim().isEmpty)
+                        ? 'Lokasi wajib diisi'
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   const _FieldLabel('Jumlah Unit Item', required: true),

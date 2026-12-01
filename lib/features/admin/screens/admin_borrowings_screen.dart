@@ -669,8 +669,23 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
 
     setState(() => _updatingBorrowingIds.add(id));
     try {
-      await context.push<void>('/scan', extra: {'peminjamanId': id});
+      final result = await context.push<Map<String, dynamic>>(
+        '/scan',
+        extra: {'peminjamanId': id},
+      );
       if (!mounted) return;
+      if (result != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Peminjaman ${result['kode_booking'] ?? ''} telah '
+                'dikonfirmasi dan berstatus dipinjam.',
+              ),
+            ),
+          );
+      }
       await _loadLoans(showLoading: false, queueIfBusy: true);
     } finally {
       if (mounted) setState(() => _updatingBorrowingIds.remove(id));

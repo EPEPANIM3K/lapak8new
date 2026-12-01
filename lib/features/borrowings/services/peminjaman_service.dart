@@ -585,6 +585,14 @@ class PeminjamanService {
     }
   }
 
+  Stream<bool> streamStatusTiketQr(String tiketId) => _db
+      .from('tiket_qr')
+      .stream(primaryKey: ['id'])
+      .eq('id', tiketId)
+      .map(
+        (tickets) => tickets.any((ticket) => ticket['sudah_dipakai'] == true),
+      );
+
   // -------------------------------------------------------------------------
   // QR: Admin proses kode QR yang di-scan
   // -------------------------------------------------------------------------

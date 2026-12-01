@@ -318,7 +318,6 @@ class _RoomBookingFormState extends State<_RoomBookingForm> {
   static const Color onSurfaceVariant = Color(0xFF5A6275);
   static const Color slate100 = Color(0xFFF1F5F9);
   static const Color slate200 = Color(0xFFE2E8F0);
-  static const Color slate300 = Color(0xFFCBD5E1);
   static const Color slate400 = Color(0xFF94A3B8);
   static const Color slate500 = Color(0xFF64748B);
   static const Color slate600 = Color(0xFF475569);
@@ -1136,63 +1135,85 @@ class _RoomBookingFormState extends State<_RoomBookingForm> {
 
   // ---------- Terms Checkbox ----------
   Widget _buildTermsCheckbox() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: SizedBox(
-              width: 16,
-              height: 16,
-              child: Checkbox(
-                value: _termsAccepted,
-                onChanged: (v) => setState(() => _termsAccepted = v ?? false),
-                activeColor: primary,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-                side: const BorderSide(color: slate300),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _termsAccepted = !_termsAccepted),
-              child: Text.rich(
-                TextSpan(
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: slate600,
-                    height: 1.5,
-                    fontFamily: GoogleFonts.outfit().fontFamily,
-                  ),
-                  children: const [
-                    TextSpan(text: 'Saya menyetujui seluruh '),
-                    TextSpan(
-                      text: 'SOP Laboratorium',
-                      style: TextStyle(
-                        color: primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    TextSpan(
-                      text:
-                          ' dan bertanggung jawab penuh atas penggunaan fasilitas.',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return _TermsAcceptanceCheckbox(
+      accepted: _termsAccepted,
+      onChanged: (accepted) {
+        setState(() => _termsAccepted = accepted);
+      },
     );
   }
+}
+
+class _TermsAcceptanceCheckbox extends StatelessWidget {
+  const _TermsAcceptanceCheckbox({
+    required this.accepted,
+    required this.onChanged,
+  });
+
+  final bool accepted;
+  final ValueChanged<bool> onChanged;
+
+  static const _primary = Color(0xFF0037B0);
+  static const _slate300 = Color(0xFFCBD5E1);
+  static const _slate600 = Color(0xFF475569);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: SizedBox(
+            width: 16,
+            height: 16,
+            child: Checkbox(
+              value: accepted,
+              onChanged: (value) => onChanged(value ?? false),
+              activeColor: _primary,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              side: const BorderSide(color: _slate300),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GestureDetector(
+            onTap: () => onChanged(!accepted),
+            child: Text.rich(
+              TextSpan(
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _slate600,
+                  height: 1.5,
+                  fontFamily: GoogleFonts.outfit().fontFamily,
+                ),
+                children: const [
+                  TextSpan(text: 'Saya menyetujui seluruh '),
+                  TextSpan(
+                    text: 'SOP Laboratorium',
+                    style: TextStyle(
+                      color: _primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  TextSpan(
+                    text:
+                        ' dan bertanggung jawab penuh atas penggunaan fasilitas.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 // =============================================================================
@@ -1230,6 +1251,7 @@ class _ItemBookingFormState extends State<_ItemBookingForm> {
   bool _calendarOpen = false;
   int _jamMulai = 8;
   int _jamSelesai = 12;
+  bool _termsAccepted = true;
   bool _isSubmitting = false;
   static const _startHours = [7, 8, 9, 10, 11, 12, 13, 14, 15];
   static const _endHours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
@@ -1382,6 +1404,13 @@ class _ItemBookingFormState extends State<_ItemBookingForm> {
       _showMessage('Isi nama kegiatan atau kebutuhan.', error: true);
       return;
     }
+    if (!_termsAccepted) {
+      _showMessage(
+        'Setujui peraturan peminjaman dan SOP terlebih dahulu.',
+        error: true,
+      );
+      return;
+    }
 
     final waktuMulai = DateTime(
       _selectedDate.year,
@@ -1496,6 +1525,8 @@ class _ItemBookingFormState extends State<_ItemBookingForm> {
                         _buildItemListSection(),
                         const SizedBox(height: 14),
                         _buildStockBanner(),
+                        const SizedBox(height: 14),
+                        _buildTermsCheckbox(),
                       ],
                     ),
                   ),
@@ -1507,6 +1538,15 @@ class _ItemBookingFormState extends State<_ItemBookingForm> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildTermsCheckbox() {
+    return _TermsAcceptanceCheckbox(
+      accepted: _termsAccepted,
+      onChanged: (accepted) {
+        setState(() => _termsAccepted = accepted);
+      },
     );
   }
 

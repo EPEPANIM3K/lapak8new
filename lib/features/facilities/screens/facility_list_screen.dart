@@ -225,12 +225,6 @@ class _FacilityListScreenState extends State<FacilityListScreen> {
                 ),
               ),
             ),
-            IconButton(
-              tooltip: 'Muat ulang stok',
-              onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh, color: cPrimary),
-            ),
-            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(

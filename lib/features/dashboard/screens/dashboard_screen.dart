@@ -139,12 +139,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         peminjamanId: borrowing.id,
         tipe: 'pengambilan',
       );
+      final ticketId = ticket['tiket_id'];
       final payload = ticket['kode_qr'];
       final expiryValue = ticket['expired_at'];
       final expiresAt = expiryValue is String
           ? DateTime.tryParse(expiryValue)
           : null;
-      if (payload is! String || expiresAt == null) {
+      if (ticketId is! String ||
+          ticketId.isEmpty ||
+          payload is! String ||
+          expiresAt == null) {
         throw const PeminjamanException(
           'Data tiket QR dari server tidak lengkap atau tidak valid.',
         );
@@ -153,6 +157,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await showDialog<void>(
         context: context,
         builder: (_) => QrTicketModal(
+          ticketUsedStream: peminjamanService.streamStatusTiketQr(ticketId),
           bookingCode: '#${borrowing.kodeBooking}',
           facilityName: _facilityTitle(borrowing),
           activity: borrowing.namaKegiatan,

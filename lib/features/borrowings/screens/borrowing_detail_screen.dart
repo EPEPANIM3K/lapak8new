@@ -37,6 +37,7 @@ class BorrowingDetailSheet extends StatelessWidget {
       initialChildSize: 0.7,
       minChildSize: 0.4,
       maxChildSize: 0.95,
+      expand: false,
       builder: (_, controller) {
         return Container(
           decoration: const BoxDecoration(
@@ -97,10 +98,6 @@ class BorrowingDetailSheet extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(context),
                     ),
                   ],
                 ),

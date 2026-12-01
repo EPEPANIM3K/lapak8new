@@ -51,6 +51,11 @@ membatasi unggah ke admin/staf, dan memberi akses baca hanya kepada admin/staf
 serta pemilik transaksi. Setelah migrasi berhasil, unggah dan baca bukti baru
 tidak lagi memerlukan `tooling/lapak8_storage_server`.
 
+Untuk menutup tampilan QR user secara otomatis setelah admin berhasil memindai
+QR pengambilan atau pengembalian, jalankan `migrasi_realtime_tiket_qr.sql`
+setelah migrasi QR diterapkan. Migrasi ini mengaktifkan Supabase Realtime pada
+tabel `tiket_qr` dan tidak mengubah data.
+
 Pada database yang sudah menerapkan `migrasi_pengembalian_workflow.sql`,
 jalankan `migrasi_konfirmasi_pembayaran_admin.sql` setelahnya. Konfirmasi dari
 user hanya mengubah status pembayaran menjadi menunggu konfirmasi admin.

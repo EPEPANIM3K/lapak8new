@@ -216,9 +216,13 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
         peminjamanId: p.id,
         tipe: isReturn ? 'pengembalian' : 'pengambilan',
       );
+      final ticketId = ticket['tiket_id'];
       final payload = ticket['kode_qr'];
       final expiryValue = ticket['expired_at'];
-      if (payload is! String || expiryValue is! String) {
+      if (ticketId is! String ||
+          ticketId.isEmpty ||
+          payload is! String ||
+          expiryValue is! String) {
         throw const PeminjamanException(
           'Data tiket QR dari server tidak lengkap.',
         );
@@ -234,6 +238,7 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
       await showDialog<void>(
         context: context,
         builder: (_) => QrTicketModal(
+          ticketUsedStream: peminjamanService.streamStatusTiketQr(ticketId),
           bookingCode: '#${p.kodeBooking}',
           facilityName: facilityTitle,
           activity: p.namaKegiatan,
@@ -1278,7 +1283,7 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
         SizedBox(
           height: 44,
           child: ElevatedButton.icon(
-            onPressed: () => context.push('/borrowing-form'),
+            onPressed: () => context.push('/facilities'),
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Ajukan Peminjaman'),
             style: ElevatedButton.styleFrom(

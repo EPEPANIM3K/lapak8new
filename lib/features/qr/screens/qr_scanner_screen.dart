@@ -161,21 +161,19 @@ class _QrScannerScreenState extends State<QrScannerScreen>
 
       switch (result['tipe_tiket']) {
         case 'pengambilan':
+          if (expectedBorrowingId != null) {
+            if (!mounted) return;
+            shouldPopAfterSuccess = true;
+            context.pop(result);
+            return;
+          }
           await _showResult(
             success: true,
-            title: expectedBorrowingId == null
-                ? 'Pengambilan Berhasil'
-                : 'Peminjaman Berhasil',
-            message: expectedBorrowingId == null
-                ? 'Peminjaman ${result['kode_booking'] ?? ''} telah ditandai '
-                      'sedang dipinjam.'
-                : 'Peminjaman ${result['kode_booking'] ?? ''} telah '
-                      'dikonfirmasi dan berstatus dipinjam.',
+            title: 'Pengambilan Berhasil',
+            message:
+                'Peminjaman ${result['kode_booking'] ?? ''} telah ditandai '
+                'sedang dipinjam.',
           );
-          if (expectedBorrowingId != null && mounted && context.canPop()) {
-            shouldPopAfterSuccess = true;
-            context.pop();
-          }
           break;
         case 'pengembalian':
           await _showResult(
