@@ -504,7 +504,7 @@ class PeminjamanService {
   }
 
   // -------------------------------------------------------------------------
-  // Batalkan peminjaman (hanya oleh peminjam sendiri, status menunggu)
+  // Peminjam dapat membatalkan pengajuan pending atau reservasi yang disetujui.
   // -------------------------------------------------------------------------
   Future<void> batalkan(String id) async {
     try {

@@ -7,6 +7,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../features/notifications/controllers/notification_badge_controller.dart';
 import '../../../features/notifications/utils/notification_consume_trigger.dart';
 import '../../../features/notifications/utils/notification_selection.dart';
+import '../../../shared/widgets/blurred_bottom_sheet.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../dashboard/widgets/qr_ticket_modal.dart';
 import '../models/peminjaman.dart';
@@ -252,9 +253,8 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
   }
 
   void _openDetail(Peminjaman p) {
-    showModalBottomSheet<void>(
+    showBlurredBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => BorrowingDetailSheet(peminjaman: p),
     );

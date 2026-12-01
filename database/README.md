@@ -130,6 +130,12 @@ Trigger pembatalan membuat satu record notifikasi per admin/staf aktif yang
 mengaktifkan notifikasi, serta satu record untuk peminjam. Kedua entity
 `pembatalan_pengajuan_admin` dan `pembatalan_pengajuan_user` termasuk allowlist
 push. Webhook `public.notifications` harus aktif untuk event **INSERT**.
+
+Untuk mengizinkan peminjam membatalkan reservasi yang sudah disetujui sebelum
+barang diambil, jalankan `migrasi_batalkan_peminjaman_disetujui.sql` setelah
+migrasi ini. Pembatalan tetap ditolak setelah status berubah menjadi
+`dipinjam`, dan event pembatalan tercatat di riwayat serta notifikasi.
+
 Setelah perubahan Edge Function, deploy ulang:
 
 ```powershell
