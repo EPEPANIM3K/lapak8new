@@ -69,7 +69,7 @@ class _ManageFacilitiesScreenState extends State<ManageFacilitiesScreen>
     });
     try {
       final results = await Future.wait([
-        facilityService.fetchFacilities(),
+        facilityService.fetchFacilities(onlyActive: true),
         facilityService.fetchLocations(),
       ]);
       if (!mounted) return;
@@ -133,7 +133,8 @@ class _ManageFacilitiesScreenState extends State<ManageFacilitiesScreen>
       builder: (_) => ConfirmDialog(
         icon: Symbols.delete,
         title: 'Hapus item?',
-        message: '"${item.nama}" akan dihapus dari inventaris.',
+        message:
+            '"${item.nama}" akan dihapus dari inventaris. Riwayat peminjaman tetap disimpan.',
         confirmText: 'Ya, Hapus',
         confirmIcon: Symbols.delete,
         confirmColor: AppColors.error,
@@ -150,6 +151,27 @@ class _ManageFacilitiesScreenState extends State<ManageFacilitiesScreen>
       if (!mounted) return;
       _showSnack('Item "${item.nama}" berhasil dihapus.');
       await _load(queueIfBusy: true);
+    } on FacilityException catch (error) {
+      if (!mounted) return;
+      if (error.code == 'item_in_use') {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => ConfirmDialog(
+            icon: Symbols.warning_amber,
+            title: 'Item sedang digunakan',
+            message: error.message,
+            confirmText: 'Mengerti',
+            confirmIcon: Symbols.check,
+            confirmColor: AppColors.error,
+            iconColor: AppColors.error,
+            iconBackground: AppColors.errorContainer,
+            showCancel: false,
+            onConfirm: () {},
+          ),
+        );
+        return;
+      }
+      _showSnack(error.message, isError: true);
     } catch (_) {
       if (!mounted) return;
       _showSnack(

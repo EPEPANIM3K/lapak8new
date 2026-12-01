@@ -294,7 +294,7 @@ class Peminjaman {
 
   final String id;
   final String kodeBooking;
-  final String peminjamId;
+  final String? peminjamId;
   final String kategori;
   final String namaKegiatan;
   final String? catatanTujuan;
@@ -380,7 +380,7 @@ class Peminjaman {
     return Peminjaman(
       id: map['id'] as String,
       kodeBooking: map['kode_booking'] as String,
-      peminjamId: map['peminjam_id'] as String,
+      peminjamId: map['peminjam_id'] as String?,
       kategori: map['kategori'] as String,
       namaKegiatan: map['nama_kegiatan'] as String,
       catatanTujuan: map['catatan_tujuan'] as String?,

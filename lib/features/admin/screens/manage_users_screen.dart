@@ -268,7 +268,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen>
         icon: Symbols.delete,
         title: 'Hapus Akun?',
         message:
-            'Akun ${user.nama} akan dihapus permanen. Jika akun memiliki data terkait (mis. riwayat peminjaman), hapus bisa gagal — nonaktifkan akun sebagai alternatif.',
+            'Akun ${user.nama} akan dihapus permanen. Riwayat peminjaman yang selesai tetap disimpan tanpa kaitan identitas. Akun dengan proses peminjaman atau pengembalian aktif tidak dapat dihapus.',
         confirmText: 'Hapus Akun',
         confirmIcon: Symbols.delete,
         confirmColor: AppColors.error,
@@ -285,6 +285,28 @@ class _ManageUsersScreenState extends State<ManageUsersScreen>
       if (!mounted) return;
       _showMessage('Akun berhasil dihapus.');
       await _load(queueIfBusy: true);
+    } on UserRepositoryException catch (error) {
+      if (!mounted) return;
+      if (error.code == 'USER_HAS_ACTIVE_BORROWINGS') {
+        await showDialog<void>(
+          context: context,
+          barrierColor: Colors.black54,
+          builder: (_) => ConfirmDialog(
+            icon: Symbols.warning_amber,
+            title: 'Akun sedang digunakan',
+            message: error.message,
+            confirmText: 'Mengerti',
+            confirmIcon: Symbols.check,
+            confirmColor: AppColors.error,
+            iconColor: AppColors.error,
+            iconBackground: AppColors.errorContainer,
+            showCancel: false,
+            onConfirm: () {},
+          ),
+        );
+        return;
+      }
+      _showMessage(error.message, isError: true);
     } catch (_) {
       if (!mounted) return;
       _showMessage(

@@ -91,6 +91,25 @@ void main() {
     expect(borrowing.items.single.fotoUrl, 'https://example.com/proyektor.png');
   });
 
+  test('maps anonymized historical borrowers with a null user reference', () {
+    final borrowing = Peminjaman.fromMap({
+      'id': 'booking-id',
+      'kode_booking': 'LPK-20261126-12345',
+      'peminjam_id': null,
+      'kategori': 'praktik',
+      'nama_kegiatan': 'Kegiatan kelas',
+      'mulai_pada': '2026-11-25T09:00:00Z',
+      'estimasi_kembali_pada': '2026-11-25T12:00:00Z',
+      'status': 'dikembalikan',
+      'diajukan_pada': '2026-11-24T08:00:00Z',
+      'dibuat_pada': '2026-11-24T08:00:00Z',
+      'pengguna': null,
+    });
+
+    expect(borrowing.peminjamId, isNull);
+    expect(borrowing.namaPeminjam, isNull);
+  });
+
   test('maps return review, penalty, and evidence fields', () {
     final borrowing = Peminjaman.fromMap({
       'id': 'booking-id',

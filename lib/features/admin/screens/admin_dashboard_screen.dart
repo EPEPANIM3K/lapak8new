@@ -73,7 +73,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
     try {
       final results = await Future.wait<Object>([
-        facilityService.fetchFacilities(),
+        facilityService.fetchFacilities(onlyActive: true),
         peminjamanService.ambilSemuaPeminjaman(perHalaman: 3),
         peminjamanService.hitungMenungguPersetujuan(),
         peminjamanService.hitungPeminjamanAktif(),

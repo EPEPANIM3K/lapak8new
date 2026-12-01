@@ -312,12 +312,17 @@ class UserRepository {
       return {};
     } on FunctionException catch (error) {
       final details = error.details;
-      final message = details is Map && details['error'] != null
-          ? details['error'].toString()
-          : 'Permintaan gagal (kode ${error.status}).';
+      final code = details is Map ? details['code']?.toString() : null;
+      final responseMessage = details is Map
+          ? details['message'] ?? details['error']
+          : null;
+      final message =
+          responseMessage?.toString() ??
+          'Permintaan gagal (kode ${error.status}).';
       final detail = details is Map ? details['detail']?.toString() : null;
       throw UserRepositoryException(
         detail != null && detail.isNotEmpty ? '$message $detail' : message,
+        code: code,
       );
     }
   }
@@ -329,9 +334,10 @@ class UserRepository {
 }
 
 class UserRepositoryException implements Exception {
-  const UserRepositoryException(this.message);
+  const UserRepositoryException(this.message, {this.code});
 
   final String message;
+  final String? code;
 
   @override
   String toString() => message;

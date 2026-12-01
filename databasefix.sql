@@ -95,7 +95,7 @@ ALTER TABLE public.pengguna
 CREATE TABLE IF NOT EXISTS public.peminjaman (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   kode_booking TEXT UNIQUE NOT NULL,          -- format: LPK-YYYYMMDD-XXXXX
-  peminjam_id UUID REFERENCES public.pengguna(id) ON DELETE RESTRICT,
+  peminjam_id UUID REFERENCES public.pengguna(id) ON DELETE SET NULL,
   kategori TEXT NOT NULL CHECK (kategori IN ('praktik','ekskul','lainnya')),
   nama_kegiatan TEXT NOT NULL,
   catatan_tujuan TEXT,
@@ -152,7 +152,7 @@ CREATE TABLE IF NOT EXISTS public.persetujuan_peminjaman (
 CREATE TABLE IF NOT EXISTS public.penugasan_aset (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   item_peminjaman_id UUID REFERENCES public.item_peminjaman(id) ON DELETE CASCADE,
-  peminjam_id UUID REFERENCES public.pengguna(id) ON DELETE RESTRICT,
+  peminjam_id UUID REFERENCES public.pengguna(id) ON DELETE SET NULL,
   assigned_at TIMESTAMPTZ DEFAULT now(),
   dikembalikan BOOLEAN DEFAULT FALSE
 );

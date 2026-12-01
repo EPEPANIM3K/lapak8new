@@ -7,8 +7,9 @@ import 'package:lapak8new/features/facilities/models/facility.dart';
 import 'package:lapak8new/features/facilities/services/facility_stock_service.dart';
 
 class FacilityException implements Exception {
-  const FacilityException(this.message);
+  const FacilityException(this.message, {this.code});
   final String message;
+  final String? code;
 
   @override
   String toString() => message;
@@ -198,18 +199,27 @@ class FacilityService {
 
   Future<void> deleteFacility(String id) async {
     try {
-      await _db.from('fasilitas').delete().eq('id', id);
+      await _db.rpc(
+        'hapus_fasilitas_jika_tidak_dipakai',
+        params: {'p_fasilitas_id': id},
+      );
     } on PostgrestException catch (e) {
-      if (e.code == '23503' ||
-          e.message.toLowerCase().contains('foreign key')) {
+      if (e.code == 'P0001') {
         throw const FacilityException(
-          'Barang tidak dapat dihapus karena masih memiliki riwayat peminjaman. '
-          'Ubah jumlah unit menjadi 0 untuk menonaktifkannya.',
+          'Item sedang digunakan. Mohon tunggu hingga peminjam mengembalikan barang.',
+          code: 'item_in_use',
         );
       }
-      throw const FacilityException(
-        'Gagal menghapus barang. Periksa data terkait, lalu coba lagi.',
-      );
+      if (e.code == 'PGRST202' || e.code == '42883') {
+        throw const FacilityException(
+          'Fitur penghapusan item belum tersedia. Jalankan '
+          'migrasi_hapus_fasilitas_aman.sql di Supabase.',
+        );
+      }
+      if (e.code == '22023') {
+        throw const FacilityException('Item tidak ditemukan.');
+      }
+      throw FacilityException('Gagal menghapus item. ${e.message}');
     }
   }
 

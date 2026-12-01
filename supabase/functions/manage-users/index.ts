@@ -39,6 +39,29 @@ function validUuid(value: string): boolean {
     .test(value);
 }
 
+const activeBorrowingStatuses = [
+  'menunggu_persetujuan',
+  'disetujui',
+  'dipinjam',
+  'terlambat',
+  'menunggu_pengembalian',
+  'pelanggaran',
+];
+
+const activeBorrowingMessage =
+  'Akun ini masih memiliki proses peminjaman atau pengembalian. Mohon tunggu hingga seluruh proses selesai sebelum menghapus akun.';
+
+function activeBorrowingResponse(): Response {
+  return respond(
+    {
+      code: 'USER_HAS_ACTIVE_BORROWINGS',
+      error: 'Akun sedang digunakan.',
+      message: activeBorrowingMessage,
+    },
+    409,
+  );
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -256,18 +279,59 @@ Deno.serve(async (request) => {
       return respond({ error: 'Akun admin tidak dapat dihapus.' }, 403);
     }
 
+    const { count: activeBorrowingCount, error: activeBorrowingError } =
+      await adminClient
+        .from('peminjaman')
+        .select('id', { count: 'exact', head: true })
+        .eq('peminjam_id', id)
+        .in('status', activeBorrowingStatuses);
+    if (activeBorrowingError) {
+      return respond(
+        { error: 'Gagal memeriksa proses peminjaman akun.' },
+        500,
+      );
+    }
+    if ((activeBorrowingCount ?? 0) > 0) {
+      return activeBorrowingResponse();
+    }
+
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(id);
     if (deleteError) {
       const msg = deleteError.message ?? '';
       const isFk =
         msg.toLowerCase().includes('foreign key') ||
         msg.toLowerCase().includes('still referenced') ||
-        msg.toLowerCase().includes('violat');
+        msg.toLowerCase().includes('violat') ||
+        msg.toLowerCase().includes('database error deleting user');
       if (isFk) {
+        const { count: currentActiveBorrowingCount, error: recheckError } =
+          await adminClient
+            .from('peminjaman')
+            .select('id', { count: 'exact', head: true })
+            .eq('peminjam_id', id)
+            .in('status', activeBorrowingStatuses);
+        if (recheckError) {
+          return respond(
+            { error: 'Gagal memeriksa proses peminjaman akun.' },
+            500,
+          );
+        }
+        if ((currentActiveBorrowingCount ?? 0) > 0) {
+          return activeBorrowingResponse();
+        }
+        if (msg.toLowerCase().includes('database error deleting user')) {
+          return respond(
+            {
+              error:
+                'Penghapusan ditolak oleh database. Pastikan migrasi anonimisasi riwayat akun sudah diterapkan.',
+            },
+            409,
+          );
+        }
         return respond(
           {
             error:
-              'Akun tidak dapat dihapus karena masih memiliki data terkait (mis. riwayat peminjaman). Nonaktifkan akun jika tidak boleh digunakan.',
+              'Akun tidak dapat dihapus karena masih memiliki data terkait yang membatasi penghapusan.',
           },
           409,
         );

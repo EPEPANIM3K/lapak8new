@@ -11,6 +11,18 @@ Sumber skema database yang aktif untuk project ini adalah:
 - `public.pengguna.id` terhubung ke `auth.users(id)`. Jangan memasukkan UUID auth sembarang pada seed/data manual.
 - Bukti pemeriksaan pengembalian disimpan di bucket privat Supabase Storage; database menyimpan metadata dan path objek.
 
+Untuk menghapus item inventaris tanpa merusak riwayat peminjaman, jalankan
+`migrasi_hapus_fasilitas_aman.sql` setelah `databasefix.sql` dan
+`migrasi_pengembalian_workflow.sql`. Item yang masih memiliki peminjaman aktif
+atau proses pengembalian tidak dapat dihapus.
+
+Untuk menghapus akun tanpa menghapus riwayat peminjaman yang sudah selesai,
+jalankan `migrasi_hapus_pengguna_anonim.sql` setelah `databasefix.sql`.
+Peminjaman dan penugasan tetap tersimpan, tetapi tautan identitas peminjam
+menjadi anonim. Akun yang masih memiliki proses peminjaman/pengembalian aktif
+tetap tidak dapat dihapus. Setelah migrasi database, deploy ulang Edge Function
+`manage-users`.
+
 ## Langkah awal project baru
 
 1. Buat project Supabase baru.
