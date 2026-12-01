@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../utils/blokir_pesan.dart';
+
 // ---------------------------------------------------------------------------
 // Model pengguna yang sedang login
 // ---------------------------------------------------------------------------
@@ -184,7 +186,7 @@ class AuthProvider extends ChangeNotifier {
       final row = await _db
           .from('pengguna')
           .select(
-            'nama_lengkap, email, nomor_induk, peran, kelas_atau_unit, telepon, foto_url, aktif',
+            'nama_lengkap, email, nomor_induk, peran, kelas_atau_unit, telepon, foto_url, aktif, blokir_keterangan',
           )
           .eq('id', authId)
           .maybeSingle();
@@ -194,7 +196,7 @@ class AuthProvider extends ChangeNotifier {
         return false;
       }
       if (row['aktif'] == false) {
-        _error = 'Akun ini dinonaktifkan. Hubungi petugas.';
+        _error = pesanAkunDiblokir(row['blokir_keterangan'] as String?);
         return false;
       }
 
@@ -210,6 +212,12 @@ class AuthProvider extends ChangeNotifier {
       );
       notifyListeners();
       return true;
+    } on PostgrestException catch (e) {
+      _error = e.code == '42703'
+          ? 'Skema database belum diperbarui. Jalankan '
+                'database/migrasi_keterlambatan_suspend.sql di Supabase SQL Editor.'
+          : 'Gagal memuat profil: $e';
+      return false;
     } catch (e) {
       _error = 'Gagal memuat profil: $e';
       return false;

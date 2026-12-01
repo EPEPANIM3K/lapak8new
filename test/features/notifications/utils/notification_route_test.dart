@@ -7,6 +7,20 @@ void main() {
       notificationRoute(relatedEntity: 'pengajuan_peminjaman', isAdmin: true),
       '/admin/borrowings',
     );
+    expect(
+      notificationRoute(
+        relatedEntity: 'pembatalan_pengajuan_admin',
+        isAdmin: true,
+      ),
+      '/admin/history',
+    );
+    expect(
+      notificationRoute(
+        relatedEntity: 'pembatalan_pengajuan_user',
+        isAdmin: false,
+      ),
+      '/borrowings',
+    );
   });
 
   test('borrower status notifications open My Borrowings', () {
@@ -15,6 +29,7 @@ void main() {
       'penolakan_peminjaman',
       'pengambilan_peminjaman',
       'pengembalian_selesai',
+      'keterlambatan_peminjaman',
     ]) {
       expect(
         notificationRoute(relatedEntity: entity, isAdmin: false),
@@ -23,10 +38,18 @@ void main() {
     }
   });
 
-  test('unknown notifications open the notification list', () {
+  test('unknown notifications go home because the list page is gone', () {
+    expect(notificationRoute(relatedEntity: 'unknown', isAdmin: false), '/');
     expect(
-      notificationRoute(relatedEntity: 'unknown', isAdmin: false),
-      '/notifications',
+      notificationRoute(relatedEntity: 'pengajuan_peminjaman', isAdmin: false),
+      '/',
+    );
+    expect(
+      notificationRoute(
+        relatedEntity: 'keterlambatan_peminjaman',
+        isAdmin: false,
+      ),
+      '/borrowings',
     );
   });
 }

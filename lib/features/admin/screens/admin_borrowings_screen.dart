@@ -15,6 +15,8 @@ import 'package:lapak8new/core/storage/storage_config.dart';
 import 'package:lapak8new/features/borrowings/models/peminjaman.dart';
 import 'package:lapak8new/features/borrowings/services/peminjaman_service.dart';
 import 'package:lapak8new/features/notifications/controllers/notification_badge_controller.dart';
+import 'package:lapak8new/features/notifications/utils/notification_consume_trigger.dart';
+import 'package:lapak8new/features/notifications/utils/notification_selection.dart';
 import 'package:lapak8new/features/admin/models/return_documentation.dart';
 import 'package:lapak8new/features/admin/services/admin_report_pdf_service.dart';
 import 'package:lapak8new/features/admin/services/media_picker_service.dart';
@@ -205,15 +207,22 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
   bool _reloadAfterCurrent = false;
   final Set<String> _highlightedBorrowingIds = {};
   Timer? _highlightTimer;
+  bool _consumingUnreadNotifications = false;
+  late final NotificationConsumeTrigger _notificationTrigger;
 
   @override
   void initState() {
     super.initState();
+    _notificationTrigger = NotificationConsumeTrigger(
+      listenable: notificationBadgeController,
+      onTrigger: _onNotificationBadgeChanged,
+    );
     _loadLoans();
   }
 
   @override
   void dispose() {
+    _notificationTrigger.dispose();
     _highlightTimer?.cancel();
     super.dispose();
   }
@@ -255,7 +264,9 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
             .where(
               (p) =>
                   p.status != StatusPeminjaman.menungguPengembalian &&
-                  p.status != StatusPeminjaman.pelanggaran,
+                  p.status != StatusPeminjaman.pelanggaran &&
+                  p.status != StatusPeminjaman.ditolak &&
+                  p.status != StatusPeminjaman.dibatalkan,
             )
             .map(_toLoan)
             .toList();
@@ -310,6 +321,18 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
     }
   }
 
+  void _onNotificationBadgeChanged() {
+    final relevant = hasNotificationForEntities(
+      notificationBadgeController.unreadRecords,
+      adminActivityNotificationEntities,
+    );
+    if (relevant && !_isLoadingLoans) {
+      unawaited(_loadLoans(showLoading: false));
+      return;
+    }
+    _scheduleUnreadConsume();
+  }
+
   void _scheduleUnreadConsume() {
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -320,37 +343,84 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
 
   Future<void> _consumeVisibleUnreadNotifications() async {
     if (!mounted || _isLoadingLoans || _loansError != null) return;
-
-    final entity = _isLoanTab
-        ? 'pengajuan_peminjaman'
-        : 'pengajuan_pengembalian';
-    final visibleIds = _isLoanTab
-        ? _visibleLoans.map((l) => l.borrowingId).whereType<String>().toSet()
-        : _visibleReturns.map((r) => r.borrowingId).whereType<String>().toSet();
-    final transactionIds = notificationBadgeController
-        .unreadRelatedIds(entity)
-        .where(visibleIds.contains)
-        .toList();
-    if (transactionIds.isEmpty) return;
-
-    final notificationIds = notificationBadgeController.notificationIdsFor(
-      entity,
-      transactionIds,
+    if (_consumingUnreadNotifications) return;
+    final preferredEntity = preferredUnreadAdminEntity(
+      notificationBadgeController.unreadRecords,
     );
-    if (!mounted) return;
+    if (preferredEntity != null) {
+      final preferredTab = preferredEntity == 'pengajuan_pengembalian'
+          ? ActivityTab.pengembalian
+          : ActivityTab.peminjaman;
+      if (_tab != preferredTab) {
+        setState(() {
+          _tab = preferredTab;
+          if (preferredTab == ActivityTab.pengembalian) {
+            _returnFilter = null;
+            _query = '';
+          } else {
+            _loanFilter = null;
+            _query = '';
+          }
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            unawaited(_consumeVisibleUnreadNotifications());
+          }
+        });
+        return;
+      }
+      if (preferredTab == ActivityTab.pengembalian) {
+        if (_returnFilter != null || _query.isNotEmpty) {
+          setState(() {
+            _returnFilter = null;
+            _query = '';
+          });
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              unawaited(_consumeVisibleUnreadNotifications());
+            }
+          });
+          return;
+        }
+      }
+    }
+    _consumingUnreadNotifications = true;
+    try {
+      final entities = _isLoanTab
+          ? const {'pengajuan_peminjaman'}
+          : const {'pengajuan_pengembalian'};
+      final visibleIds = _isLoanTab
+          ? _visibleLoans.map((l) => l.borrowingId).whereType<String>().toSet()
+          : _visibleReturns
+                .map((r) => r.borrowingId)
+                .whereType<String>()
+                .toSet();
+      final transactionIds = notificationBadgeController
+          .unreadRelatedIdsForEntities(entities)
+          .where(visibleIds.contains)
+          .toList();
+      final notificationIds = notificationBadgeController
+          .unreadNotificationIdsForEntities(entities);
+      if (notificationIds.isEmpty) return;
 
-    setState(() {
-      _highlightedBorrowingIds
-        ..clear()
-        ..addAll(transactionIds);
-    });
-    _highlightTimer?.cancel();
-    _highlightTimer = Timer(const Duration(seconds: 4), () {
-      if (!mounted) return;
-      setState(_highlightedBorrowingIds.clear);
-    });
+      if (transactionIds.isNotEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _highlightedBorrowingIds
+            ..clear()
+            ..addAll(transactionIds);
+        });
+        _highlightTimer?.cancel();
+        _highlightTimer = Timer(const Duration(seconds: 4), () {
+          if (!mounted) return;
+          setState(_highlightedBorrowingIds.clear);
+        });
+      }
 
-    await notificationBadgeController.markRead(notificationIds);
+      await notificationBadgeController.markRead(notificationIds);
+    } finally {
+      _consumingUnreadNotifications = false;
+    }
   }
 
   _Loan _toLoan(Peminjaman p) {
@@ -463,8 +533,6 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
     ('Disetujui', _LoanStatus.approved),
     ('Terlambat', _LoanStatus.late),
     ('Selesai', _LoanStatus.done),
-    ('Ditolak', _LoanStatus.rejected),
-    ('Dibatalkan', _LoanStatus.cancelled),
   ];
 
   static const _returnFilters = <(String, _ReturnStatus?)>[
@@ -946,9 +1014,7 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
                     onApprove: () => _confirmApprove(l),
                     onScanBorrowingQr: () => _scanBorrowingQr(l),
                     onSuspend: () => _confirmSuspend(l),
-                    highlight: _highlightedBorrowingIds.contains(
-                      l.borrowingId,
-                    ),
+                    highlight: _highlightedBorrowingIds.contains(l.borrowingId),
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -1157,7 +1223,7 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
               .toList();
 
     try {
-      await AdminReportPdfService.export(
+      final saved = await AdminReportPdfService.export(
         title: isLoanReport ? 'Rekap Peminjaman' : 'Rekap Pengembalian',
         filename: isLoanReport
             ? 'rekap-peminjaman.pdf'
@@ -1173,6 +1239,15 @@ class _AdminBorrowingsScreenState extends State<AdminBorrowingsScreen>
         ],
         rows: rows,
       );
+      if (!mounted) return;
+      if (saved) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Rekap PDF berhasil disimpan.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -13,7 +13,7 @@ class AdminReportPdfService {
       .replaceAll('–', '-')
       .replaceAll('’', "'");
 
-  static Future<void> export({
+  static Future<bool> export({
     required String title,
     required String filename,
     required List<String> headers,
@@ -23,12 +23,13 @@ class AdminReportPdfService {
     final name = filename.endsWith('.pdf')
         ? filename.substring(0, filename.length - 4)
         : filename;
-    await FileSaver.instance.saveFile(
+    final savedPath = await FileSaver.instance.saveAs(
       name: name,
       bytes: bytes,
       fileExtension: 'pdf',
       mimeType: MimeType.pdf,
     );
+    return savedPath != null;
   }
 
   static Future<Uint8List> generate({

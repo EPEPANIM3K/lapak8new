@@ -4,6 +4,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:lapak8new/features/facilities/services/facility_stock_service.dart';
+import 'package:lapak8new/features/history/models/riwayat_status_akun.dart';
 import '../models/peminjaman.dart';
 
 class PeminjamanException implements Exception {
@@ -364,7 +365,7 @@ class PeminjamanService {
   }
 
   // -------------------------------------------------------------------------
-  // Ambil riwayat peminjaman selesai untuk admin (dikembalikan & terlambat)
+  // Ambil riwayat peminjaman admin, termasuk ditolak dan dibatalkan
   // -------------------------------------------------------------------------
   Future<List<Peminjaman>> ambilSemuaRiwayat({
     int halaman = 0,
@@ -392,7 +393,12 @@ class PeminjamanService {
               )
             )
           ''')
-          .inFilter('status', ['dikembalikan', 'terlambat'])
+          .inFilter('status', [
+            'dikembalikan',
+            'terlambat',
+            'ditolak',
+            'dibatalkan',
+          ])
           .order('created_at', ascending: false)
           .range(halaman * perHalaman, (halaman + 1) * perHalaman - 1);
 
@@ -498,7 +504,7 @@ class PeminjamanService {
   }
 
   // -------------------------------------------------------------------------
-  // Batalkan peminjaman (hanya oleh peminjam sendiri, status menunggu)
+  // Peminjam dapat membatalkan pengajuan pending atau reservasi yang disetujui.
   // -------------------------------------------------------------------------
   Future<void> batalkan(String id) async {
     try {
@@ -723,6 +729,38 @@ class PeminjamanService {
     } on PostgrestException catch (e) {
       throw PeminjamanException(
         'Gagal mengonfirmasi penyelesaian pembayaran: ${e.message}',
+      );
+    }
+  }
+
+  Future<List<RiwayatStatusAkun>> ambilRiwayatStatusAkun() {
+    return _ambilRiwayatStatusAkun();
+  }
+
+  Future<List<RiwayatStatusAkun>> ambilSemuaRiwayatStatusAkun() {
+    return _ambilRiwayatStatusAkun();
+  }
+
+  Future<List<RiwayatStatusAkun>> _ambilRiwayatStatusAkun() async {
+    try {
+      final rows = await _db
+          .from('riwayat_kejadian')
+          .select(
+            'id, aktor_id, jenis, deskripsi, alasan, nama_barang, lokasi, '
+            'created_at, peminjaman(peminjam_id, pengguna(nama_lengkap))',
+          )
+          .inFilter('jenis', ['suspend', 'unsuspend'])
+          .order('created_at', ascending: false);
+      return rows
+          .map(
+            (row) => RiwayatStatusAkun.fromMap(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList();
+    } on PostgrestException catch (e) {
+      throw PeminjamanException(
+        'Gagal memuat riwayat status akun: ${e.message}',
       );
     }
   }

@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../features/notifications/controllers/notification_badge_controller.dart';
+import '../../../features/notifications/utils/notification_consume_trigger.dart';
+import '../../../features/notifications/utils/notification_selection.dart';
+import '../../../shared/widgets/blurred_bottom_sheet.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../dashboard/widgets/qr_ticket_modal.dart';
 import '../models/peminjaman.dart';
@@ -46,15 +49,22 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
   final Set<String> _qrLoadingIds = {};
   final Set<String> _highlightedBorrowingIds = {};
   Timer? _highlightTimer;
+  bool _consumingUnreadNotifications = false;
+  late final NotificationConsumeTrigger _notificationTrigger;
 
   @override
   void initState() {
     super.initState();
+    _notificationTrigger = NotificationConsumeTrigger(
+      listenable: notificationBadgeController,
+      onTrigger: _onNotificationBadgeChanged,
+    );
     _load();
   }
 
   @override
   void dispose() {
+    _notificationTrigger.dispose();
     _highlightTimer?.cancel();
     super.dispose();
   }
@@ -81,6 +91,18 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
     }
   }
 
+  void _onNotificationBadgeChanged() {
+    final relevant = hasNotificationForEntities(
+      notificationBadgeController.unreadRecords,
+      userBorrowingNotificationEntities,
+    );
+    if (relevant && !_loading) {
+      _load();
+      return;
+    }
+    _scheduleUnreadConsume();
+  }
+
   void _scheduleUnreadConsume() {
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -90,36 +112,71 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
   }
 
   Future<void> _consumeVisibleUnreadNotifications() async {
-    if (!mounted || _tab != 'aktif' || _loading || _errorMessage != null) {
+    if (!mounted || _loading || _errorMessage != null) {
       return;
     }
-
-    final visibleIds = _activeList.map((p) => p.id).toSet();
-    const entity = 'persetujuan_peminjaman';
+    if (_consumingUnreadNotifications) return;
+    final visibleIds = _list.map((p) => p.id).toSet();
     final transactionIds = notificationBadgeController
-        .unreadRelatedIds(entity)
+        .unreadRelatedIdsForEntities(userBorrowingNotificationEntities)
         .where(visibleIds.contains)
         .toList();
     if (transactionIds.isEmpty) return;
 
-    final notificationIds = notificationBadgeController.notificationIdsFor(
-      entity,
-      transactionIds,
+    final firstTarget = _list.firstWhere(
+      (borrowing) => borrowing.id == transactionIds.first,
     );
-    if (!mounted) return;
+    final targetTab = _tabForBorrowing(firstTarget);
+    final targetIds = transactionIds.where((id) {
+      final borrowing = _list.firstWhere((item) => item.id == id);
+      return _tabForBorrowing(borrowing) == targetTab;
+    }).toList();
 
-    setState(() {
-      _highlightedBorrowingIds
-        ..clear()
-        ..addAll(transactionIds);
-    });
-    _highlightTimer?.cancel();
-    _highlightTimer = Timer(const Duration(seconds: 4), () {
-      if (!mounted) return;
-      setState(_highlightedBorrowingIds.clear);
-    });
+    if (_tab != targetTab) {
+      setState(() => _tab = targetTab);
+      _scheduleUnreadConsume();
+      return;
+    }
 
-    await notificationBadgeController.markRead(notificationIds);
+    _consumingUnreadNotifications = true;
+    try {
+      final notificationIds = notificationBadgeController
+          .notificationIdsForEntities(
+            userBorrowingNotificationEntities,
+            targetIds,
+          );
+      if (notificationIds.isEmpty || !mounted) return;
+
+      setState(() {
+        _highlightedBorrowingIds
+          ..clear()
+          ..addAll(targetIds);
+      });
+      _highlightTimer?.cancel();
+      _highlightTimer = Timer(const Duration(seconds: 4), () {
+        if (!mounted) return;
+        setState(_highlightedBorrowingIds.clear);
+      });
+
+      await notificationBadgeController.markRead(notificationIds);
+    } finally {
+      _consumingUnreadNotifications = false;
+    }
+  }
+
+  String _tabForBorrowing(Peminjaman borrowing) {
+    return switch (borrowing.status) {
+      StatusPeminjaman.menungguPersetujuan => 'menunggu',
+      StatusPeminjaman.disetujui ||
+      StatusPeminjaman.dipinjam ||
+      StatusPeminjaman.terlambat ||
+      StatusPeminjaman.menungguPengembalian ||
+      StatusPeminjaman.pelanggaran => 'aktif',
+      StatusPeminjaman.ditolak ||
+      StatusPeminjaman.dibatalkan ||
+      StatusPeminjaman.dikembalikan => 'riwayat',
+      StatusPeminjaman.tidak_dikenal => _tab,
+    };
   }
 
   List<Peminjaman> get _activeList => _list
@@ -196,9 +253,8 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
   }
 
   void _openDetail(Peminjaman p) {
-    showModalBottomSheet<void>(
+    showBlurredBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => BorrowingDetailSheet(peminjaman: p),
     );
@@ -1004,7 +1060,7 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
               ),
               _stepActive(
                 'Review & Verifikasi PIC',
-                'Sedang diproses oleh Sarpras',
+                _ApprovalCountdown(diajukanPada: p.diajukanPada),
               ),
               _stepInactive(
                 'Konfirmasi Kunci & Akses',
@@ -1191,7 +1247,7 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
     final label = switch (_tab) {
       'aktif' => 'Belum ada peminjaman aktif',
       'menunggu' => 'Tidak ada pengajuan menunggu persetujuan',
-      _ => 'Belum ada riwayat peminjaman selesai atau ditolak',
+      _ => 'Belum ada riwayat peminjaman selesai, ditolak, atau dibatalkan',
     };
     return _cardWrapper(
       children: [
@@ -1556,18 +1612,19 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
     iconColor: Colors.white,
     title: title,
     titleColor: cOnSurface,
-    subtitle: subtitle,
-    subtitleColor: cOnSurfaceVariant,
+    subtitle: Text(
+      subtitle,
+      style: const TextStyle(fontSize: 11, color: cOnSurfaceVariant),
+    ),
   );
 
-  Widget _stepActive(String title, String subtitle) => _stepRow(
+  Widget _stepActive(String title, Widget subtitle) => _stepRow(
     color: cSecondaryContainer,
     icon: Icons.hourglass_empty,
     iconColor: cOnSecondaryContainer,
     title: title,
     titleColor: cOnSurface,
     subtitle: subtitle,
-    subtitleColor: cPrimary,
     bold: true,
   );
 
@@ -1577,8 +1634,13 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
     iconColor: cOnSurfaceVariant,
     title: title,
     titleColor: cOnSurfaceVariant,
-    subtitle: subtitle,
-    subtitleColor: cOnSurfaceVariant.withValues(alpha: 0.8),
+    subtitle: Text(
+      subtitle,
+      style: TextStyle(
+        fontSize: 11,
+        color: cOnSurfaceVariant.withValues(alpha: 0.8),
+      ),
+    ),
   );
 
   Widget _stepRow({
@@ -1587,8 +1649,7 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
     required Color iconColor,
     required String title,
     required Color titleColor,
-    required String subtitle,
-    required Color subtitleColor,
+    required Widget subtitle,
     bool bold = false,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
@@ -1613,14 +1674,86 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
                   color: titleColor,
                 ),
               ),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 11, color: subtitleColor),
-              ),
+              subtitle,
             ],
           ),
         ),
       ],
     ),
   );
+}
+
+class _ApprovalCountdown extends StatefulWidget {
+  const _ApprovalCountdown({required this.diajukanPada});
+
+  final DateTime diajukanPada;
+
+  @override
+  State<_ApprovalCountdown> createState() => _ApprovalCountdownState();
+}
+
+class _ApprovalCountdownState extends State<_ApprovalCountdown> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final deadline = widget.diajukanPada.add(const Duration(hours: 1));
+    final difference = deadline.difference(DateTime.now());
+    final remaining = difference.isNegative ? Duration.zero : difference;
+    final hours = remaining.inHours.toString().padLeft(2, '0');
+    final minutes = (remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (remaining.inSeconds % 60).toString().padLeft(2, '0');
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: AppColors.errorContainer.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.timer_outlined,
+                size: 12,
+                color: AppColors.error,
+              ),
+              const SizedBox(width: 3),
+              Text(
+                '$hours:$minutes:$seconds',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.error,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Text(
+          'Batal otomatis jika tidak disetujui petugas',
+          style: TextStyle(fontSize: 10, color: AppColors.primary),
+        ),
+      ],
+    );
+  }
 }

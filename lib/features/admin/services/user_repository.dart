@@ -59,15 +59,6 @@ class AppUser {
   );
 }
 
-class UserPage {
-  const UserPage({required this.items, required this.total});
-
-  final List<AppUser> items;
-  final int total;
-
-  int totalPages(int pageSize) => total == 0 ? 1 : (total / pageSize).ceil();
-}
-
 class UserStats {
   const UserStats({
     required this.students,
@@ -84,44 +75,53 @@ class UserStats {
 // Repository
 // ---------------------------------------------------------------------------
 class UserRepository {
+  static const _userBatchSize = 500;
+
   SupabaseClient get _db => Supabase.instance.client;
 
-  Future<UserPage> fetchUsers({
+  Future<List<AppUser>> fetchUsers({
     String query = '',
-    int page = 0,
-    int pageSize = 10,
     String? peran,
     List<String>? peranList,
     bool? suspended,
   }) async {
     final q = query.trim().replaceAll(RegExp(r'[,()%*\\""]'), ' ');
-    var request = _db
-        .from('pengguna')
-        .select(
-          'id, nama_lengkap, email, nomor_induk, kelas_atau_unit, telepon, peran, aktif, foto_url',
-        )
-        .neq('peran', 'admin');
+    final usersById = <String, AppUser>{};
+    var page = 0;
 
-    if (q.isNotEmpty) {
-      request = request.or(
-        'nama_lengkap.ilike.%$q%,email.ilike.%$q%,nomor_induk.ilike.%$q%,kelas_atau_unit.ilike.%$q%',
-      );
-    }
-    if (peranList != null) {
-      request = request.inFilter('peran', peranList);
-    } else if (peran != null) {
-      request = request.eq('peran', peran);
-    }
-    if (suspended != null) request = request.eq('aktif', !suspended);
+    while (true) {
+      var request = _db
+          .from('pengguna')
+          .select(
+            'id, nama_lengkap, email, nomor_induk, kelas_atau_unit, telepon, peran, aktif, foto_url',
+          )
+          .neq('peran', 'admin');
 
-    final response = await request
-        .order('nama_lengkap')
-        .range(page * pageSize, (page + 1) * pageSize - 1)
-        .count(CountOption.exact);
-    return UserPage(
-      items: response.data.map<AppUser>(AppUser.fromMap).toList(),
-      total: response.count,
-    );
+      if (q.isNotEmpty) {
+        request = request.or(
+          'nama_lengkap.ilike.%$q%,email.ilike.%$q%,nomor_induk.ilike.%$q%,kelas_atau_unit.ilike.%$q%',
+        );
+      }
+      if (peranList != null) {
+        request = request.inFilter('peran', peranList);
+      } else if (peran != null) {
+        request = request.eq('peran', peran);
+      }
+      if (suspended != null) request = request.eq('aktif', !suspended);
+
+      final rows = await request
+          .order('nama_lengkap')
+          .order('id')
+          .range(page * _userBatchSize, (page + 1) * _userBatchSize - 1);
+      final batch = rows.map<AppUser>(AppUser.fromMap).toList();
+      for (final user in batch) {
+        usersById.putIfAbsent(user.id, () => user);
+      }
+      if (batch.length < _userBatchSize) break;
+      page++;
+    }
+
+    return usersById.values.toList(growable: false);
   }
 
   Future<UserStats> fetchStats() async {

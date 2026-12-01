@@ -14,6 +14,7 @@ import 'features/auth/providers/auth_provider.dart';
 import 'features/notifications/controllers/fcm_notification_controller.dart';
 import 'features/notifications/controllers/fcm_token_controller.dart';
 import 'features/notifications/controllers/notification_badge_controller.dart';
+import 'features/notifications/controllers/account_status_controller.dart';
 
 final fcmTokenController = FcmTokenController();
 
@@ -56,6 +57,7 @@ Future<void> main() async {
     if (userId == boundNotificationUserId) return;
     boundNotificationUserId = userId;
     notificationBadgeController.bind(userId);
+    accountStatusController.bind(userId);
     unawaited(syncFcmBinding(userId));
   }
 

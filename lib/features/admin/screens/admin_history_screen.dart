@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -7,10 +9,15 @@ import 'package:lapak8new/core/constants/app_text_styles.dart';
 import 'package:lapak8new/features/admin/admin_route_observer.dart';
 import 'package:lapak8new/features/borrowings/models/peminjaman.dart';
 import 'package:lapak8new/features/borrowings/services/peminjaman_service.dart';
+import 'package:lapak8new/features/history/models/riwayat_status_akun.dart';
+import 'package:lapak8new/features/history/widgets/riwayat_status_akun_section.dart';
 import 'package:lapak8new/features/admin/services/admin_report_pdf_service.dart';
+import 'package:lapak8new/features/notifications/controllers/notification_badge_controller.dart';
+import 'package:lapak8new/features/notifications/utils/notification_consume_trigger.dart';
+import 'package:lapak8new/features/notifications/utils/notification_selection.dart';
 import 'package:lapak8new/shared/widgets/user_avatar.dart';
 
-enum _HistoryFilter { all, onTime, lateReturned }
+enum _HistoryFilter { all, onTime, lateReturned, rejected, cancelled }
 
 class AdminHistoryScreen extends StatefulWidget {
   const AdminHistoryScreen({super.key});
@@ -39,15 +46,28 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
   _HistoryFilter _filter = _HistoryFilter.all;
   String _query = '';
   List<Peminjaman> _histories = const [];
+  List<RiwayatStatusAkun> _statusRiwayat = const [];
   bool _loading = true;
   bool _hasLoaded = false;
   String? _error;
   Future<void>? _loadFuture;
+  bool _consumingUnreadNotifications = false;
+  late final NotificationConsumeTrigger _notificationTrigger;
 
   @override
   void initState() {
     super.initState();
+    _notificationTrigger = NotificationConsumeTrigger(
+      listenable: notificationBadgeController,
+      onTrigger: _onNotificationBadgeChanged,
+    );
     _load();
+  }
+
+  @override
+  void dispose() {
+    _notificationTrigger.dispose();
+    super.dispose();
   }
 
   @override
@@ -79,6 +99,14 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
         _loading = false;
         _hasLoaded = true;
       });
+      _scheduleUnreadConsume();
+      try {
+        final status = await peminjamanService.ambilSemuaRiwayatStatusAkun();
+        if (!mounted) return;
+        setState(() => _statusRiwayat = status);
+      } catch (_) {
+        // Riwayat status akun opsional: jangan menggagalkan daftar peminjaman.
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -88,8 +116,51 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
     }
   }
 
+  void _onNotificationBadgeChanged() {
+    const entities = {'pembatalan_pengajuan_admin'};
+    if (hasNotificationForEntities(
+          notificationBadgeController.unreadRecords,
+          entities,
+        ) &&
+        !_loading) {
+      if (_filter != _HistoryFilter.all || _query.isNotEmpty) {
+        setState(() {
+          _filter = _HistoryFilter.all;
+          _query = '';
+        });
+      }
+      unawaited(_load());
+      return;
+    }
+    _scheduleUnreadConsume();
+  }
+
+  void _scheduleUnreadConsume() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_consumeVisibleUnreadNotifications());
+    });
+  }
+
+  Future<void> _consumeVisibleUnreadNotifications() async {
+    if (!mounted || _loading || _error != null) return;
+    if (_consumingUnreadNotifications) return;
+
+    final entities = const {'pembatalan_pengajuan_admin'};
+    final notificationIds = notificationBadgeController
+        .unreadNotificationIdsForEntities(entities);
+    if (notificationIds.isEmpty) return;
+
+    _consumingUnreadNotifications = true;
+    try {
+      await notificationBadgeController.markRead(notificationIds);
+    } finally {
+      _consumingUnreadNotifications = false;
+    }
+  }
+
   bool _isOnTime(Peminjaman p) {
-    if (p.status == StatusPeminjaman.terlambat) return false;
+    if (p.status != StatusPeminjaman.dikembalikan) return false;
     if (p.dikembalikanPada != null) {
       return !p.dikembalikanPada!.isAfter(p.estimasiKembaliPada);
     }
@@ -102,17 +173,38 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
       return _histories.where(_isOnTime).length;
     }
     if (f == _HistoryFilter.lateReturned) {
-      return _histories.where((h) => !_isOnTime(h)).length;
+      return _histories
+          .where(
+            (h) =>
+                h.status == StatusPeminjaman.terlambat ||
+                (h.status == StatusPeminjaman.dikembalikan && !_isOnTime(h)),
+          )
+          .length;
     }
-    return _histories.length;
+    if (f == _HistoryFilter.rejected) {
+      return _histories
+          .where((h) => h.status == StatusPeminjaman.ditolak)
+          .length;
+    }
+    return _histories
+        .where((h) => h.status == StatusPeminjaman.dibatalkan)
+        .length;
   }
 
   List<Peminjaman> get _visible {
     final q = _query.trim().toLowerCase();
     return _histories.where((h) {
       final onTime = _isOnTime(h);
+      final cancelled = h.status == StatusPeminjaman.dibatalkan;
+      final rejected = h.status == StatusPeminjaman.ditolak;
+      if (_filter == _HistoryFilter.rejected && !rejected) return false;
+      if (_filter == _HistoryFilter.cancelled && !cancelled) return false;
       if (_filter == _HistoryFilter.onTime && !onTime) return false;
-      if (_filter == _HistoryFilter.lateReturned && onTime) return false;
+      if (_filter == _HistoryFilter.lateReturned &&
+          h.status != StatusPeminjaman.terlambat &&
+          (onTime || cancelled || rejected)) {
+        return false;
+      }
       if (q.isEmpty) return true;
       final itemNames = h.items.map((i) => i.namaFasilitasSnapshot).join(' ');
       return (h.namaPeminjam ?? '').toLowerCase().contains(q) ||
@@ -154,7 +246,7 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
         .toList();
 
     try {
-      await AdminReportPdfService.export(
+      final saved = await AdminReportPdfService.export(
         title: 'Rekap Riwayat Peminjaman',
         filename: 'rekap-riwayat-peminjaman.pdf',
         headers: const [
@@ -170,6 +262,15 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
         ],
         rows: rows,
       );
+      if (!mounted) return;
+      if (saved) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Rekap PDF berhasil disimpan.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -229,6 +330,12 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
             _SearchField(onChanged: (v) => setState(() => _query = v)),
             const SizedBox(height: 16),
             _buildFilterChips(),
+            const SizedBox(height: 16),
+            RiwayatStatusAkunSection(
+              title: 'Riwayat Suspend Akun',
+              records: _statusRiwayat,
+              showNamaPeminjam: true,
+            ),
             const SizedBox(height: 16),
             if (_loading && !_hasLoaded)
               const Padding(
@@ -290,7 +397,11 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
                 _HistoryCard(
                   history: h,
                   isOnTime: _isOnTime(h),
-                  returnDate: h.dikembalikanPada != null
+                  returnDate:
+                      h.status == StatusPeminjaman.dibatalkan ||
+                          h.status == StatusPeminjaman.ditolak
+                      ? _formatDateTime(h.diajukanPada)
+                      : h.dikembalikanPada != null
                       ? _formatDateTime(h.dikembalikanPada!)
                       : _formatDateTime(h.estimasiKembaliPada),
                 ),
@@ -318,6 +429,11 @@ class _AdminHistoryScreenState extends State<AdminHistoryScreen>
       (
         'Terlambat (${_count(_HistoryFilter.lateReturned)})',
         _HistoryFilter.lateReturned,
+      ),
+      ('Ditolak (${_count(_HistoryFilter.rejected)})', _HistoryFilter.rejected),
+      (
+        'Dibatalkan (${_count(_HistoryFilter.cancelled)})',
+        _HistoryFilter.cancelled,
       ),
     ];
     return SizedBox(
@@ -495,9 +611,16 @@ class _HistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final inspection = history.pemeriksaanPengembalian;
     final hasViolation = inspection?.hasPelanggaran == true;
-    final statusLabel =
-        inspection?.labelStatusAkhir ?? (isOnTime ? 'Selesai' : 'Terlambat');
-    final statusColor = hasViolation || !isOnTime
+    final isCancelled = history.status == StatusPeminjaman.dibatalkan;
+    final isRejected = history.status == StatusPeminjaman.ditolak;
+    final statusLabel = switch (history.status) {
+      StatusPeminjaman.dibatalkan => 'Dibatalkan',
+      StatusPeminjaman.ditolak => 'Ditolak',
+      _ => inspection?.labelStatusAkhir ?? (isOnTime ? 'Selesai' : 'Terlambat'),
+    };
+    final statusColor = isCancelled
+        ? AppColors.slate600
+        : isRejected || hasViolation || !isOnTime
         ? AppColors.error
         : AppColors.slate600;
 
@@ -534,7 +657,8 @@ class _HistoryCard extends StatelessWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: hasViolation || !isOnTime
+                  color:
+                      !isCancelled && (isRejected || hasViolation || !isOnTime)
                       ? AppColors.errorContainer
                       : AppColors.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(AppRadius.full),
@@ -543,7 +667,11 @@ class _HistoryCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      hasViolation || !isOnTime
+                      isCancelled
+                          ? Icons.block
+                          : isRejected
+                          ? Symbols.close
+                          : hasViolation || !isOnTime
                           ? Symbols.warning
                           : Symbols.check_circle,
                       size: 14,
@@ -650,7 +778,7 @@ class _HistoryCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Dikembalikan: $returnDate',
+                        '${isCancelled || isRejected ? 'Diajukan' : 'Dikembalikan'}: $returnDate',
                         style: AppTextStyles.bodySm(
                           weight: FontWeight.w500,
                           color: AppColors.slate600,
@@ -663,14 +791,28 @@ class _HistoryCard extends StatelessWidget {
                 Row(
                   children: [
                     Icon(
-                      Symbols.fact_check,
+                      isCancelled
+                          ? Icons.block
+                          : isRejected
+                          ? Symbols.close
+                          : Symbols.fact_check,
                       size: 16,
-                      color: isOnTime ? AppColors.emerald500 : AppColors.error,
+                      color: isCancelled
+                          ? AppColors.slate600
+                          : isRejected
+                          ? AppColors.error
+                          : isOnTime
+                          ? AppColors.emerald500
+                          : AppColors.error,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        isOnTime
+                        isCancelled
+                            ? 'Pengajuan dibatalkan'
+                            : isRejected
+                            ? 'Pengajuan ditolak'
+                            : isOnTime
                             ? 'Dikembalikan tepat waktu (${history.namaKegiatan})'
                             : 'Terlambat dikembalikan (${history.namaKegiatan})',
                         style: AppTextStyles.bodySm(

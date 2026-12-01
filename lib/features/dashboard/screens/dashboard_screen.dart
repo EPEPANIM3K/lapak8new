@@ -277,6 +277,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         name: facility.nama,
                         location: facility.lokasiNama,
                         stockLabel: '${facility.unitTersedia} Unit',
+                        isAvailable: facility.isAvailable,
                         imageUrl: facility.fotoUrl,
                       ),
                     )

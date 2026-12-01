@@ -14,6 +14,7 @@ class PopularItem {
     required this.name,
     required this.location,
     required this.stockLabel, // "2 Unit"
+    required this.isAvailable,
     required this.imageUrl,
   });
 
@@ -21,6 +22,7 @@ class PopularItem {
   final String name;
   final String location;
   final String stockLabel;
+  final bool isAvailable;
   final String? imageUrl;
 }
 
@@ -61,7 +63,9 @@ class PopularItemsSection extends StatelessWidget {
             Expanded(
               child: _ItemCard(
                 item: left,
-                onBorrow: () => onBorrowTap?.call(left),
+                onBorrow: left.isAvailable
+                    ? () => onBorrowTap?.call(left)
+                    : null,
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -70,7 +74,9 @@ class PopularItemsSection extends StatelessWidget {
                   ? const SizedBox.shrink()
                   : _ItemCard(
                       item: right,
-                      onBorrow: () => onBorrowTap?.call(right),
+                      onBorrow: right.isAvailable
+                          ? () => onBorrowTap?.call(right)
+                          : null,
                     ),
             ),
           ],
@@ -171,7 +177,12 @@ class _ItemCard extends StatelessWidget {
                 Positioned(
                   top: 10,
                   right: 10,
-                  child: _StockBadge(label: item.stockLabel),
+                  child: _StockBadge(
+                    label: item.isAvailable
+                        ? item.stockLabel
+                        : 'Tidak tersedia',
+                    isAvailable: item.isAvailable,
+                  ),
                 ),
               ],
             ),
@@ -219,7 +230,7 @@ class _ItemCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14), // mt-3.5
-                _BorrowButton(onTap: onBorrow),
+                _BorrowButton(onTap: onBorrow, isAvailable: item.isAvailable),
               ],
             ),
           ),
@@ -230,9 +241,10 @@ class _ItemCard extends StatelessWidget {
 }
 
 class _StockBadge extends StatelessWidget {
-  const _StockBadge({required this.label});
+  const _StockBadge({required this.label, required this.isAvailable});
 
   final String label;
+  final bool isAvailable;
 
   @override
   Widget build(BuildContext context) {
@@ -256,8 +268,8 @@ class _StockBadge extends StatelessWidget {
                 Container(
                   width: 6,
                   height: 6,
-                  decoration: const BoxDecoration(
-                    color: AppColors.emerald500,
+                  decoration: BoxDecoration(
+                    color: isAvailable ? AppColors.emerald500 : AppColors.error,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -269,7 +281,7 @@ class _StockBadge extends StatelessWidget {
                     size: 10,
                     lineHeight: 22,
                     weight: FontWeight.w700,
-                    color: AppColors.slate700,
+                    color: isAvailable ? AppColors.slate700 : AppColors.error,
                   ),
                 ),
               ],
@@ -282,15 +294,16 @@ class _StockBadge extends StatelessWidget {
 }
 
 class _BorrowButton extends StatelessWidget {
-  const _BorrowButton({this.onTap});
+  const _BorrowButton({this.onTap, required this.isAvailable});
 
   final VoidCallback? onTap;
+  final bool isAvailable;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.primaryContainer, // #1d4ed8
+        color: isAvailable ? AppColors.primaryContainer : AppColors.slate200,
         borderRadius: BorderRadius.circular(AppRadius.full),
         boxShadow: AppShadows.sm,
       ),
@@ -303,12 +316,12 @@ class _BorrowButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10), // py-2.5
             child: Center(
               child: Text(
-                'Pinjam',
+                isAvailable ? 'Pinjam' : 'Tidak tersedia',
                 style: AppTextStyles.jakarta(
                   size: 12,
                   lineHeight: 16,
                   weight: FontWeight.w500,
-                  color: AppColors.white,
+                  color: isAvailable ? AppColors.white : AppColors.slate600,
                 ),
               ),
             ),

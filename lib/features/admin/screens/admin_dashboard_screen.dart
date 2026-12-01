@@ -11,6 +11,7 @@ import 'package:lapak8new/features/facilities/models/facility.dart';
 import 'package:lapak8new/features/facilities/services/facility_service.dart';
 import 'package:lapak8new/features/borrowings/models/peminjaman.dart';
 import 'package:lapak8new/features/borrowings/services/peminjaman_service.dart';
+import 'package:lapak8new/shared/widgets/user_avatar.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key, this.onReviewTap});
@@ -218,10 +219,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               hasError: _error != null && !_hasLoaded,
             ),
             const SizedBox(height: 24),
-            _SectionHeader(
-              title: 'Peminjaman Terbaru',
-              badge: _hasLoaded ? '${_recentBorrowings.length}' : null,
-            ),
+            const _SectionHeader(title: 'Peminjaman Terbaru'),
             const SizedBox(height: 12),
             _buildRecentBorrowings(),
           ],
@@ -571,9 +569,8 @@ class _ScanButton extends StatelessWidget {
 class _SectionHeader extends StatelessWidget {
   final String title;
   final Widget? trailing;
-  final String? badge;
 
-  const _SectionHeader({required this.title, this.trailing, this.badge});
+  const _SectionHeader({required this.title, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -585,22 +582,6 @@ class _SectionHeader extends StatelessWidget {
             title,
             style: AppTextStyles.headlineSm(color: AppColors.onSurface),
           ),
-          if (badge != null) ...[
-            const SizedBox(width: 8),
-            Container(
-              width: 20,
-              height: 20,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: AppColors.error,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                badge!,
-                style: AppTextStyles.labelSm(color: AppColors.onError),
-              ),
-            ),
-          ],
           const Spacer(),
           if (trailing != null) trailing!,
         ],
@@ -832,12 +813,6 @@ class _BorrowingCard extends StatelessWidget {
     final name = borrowing.namaPeminjam?.trim().isNotEmpty == true
         ? borrowing.namaPeminjam!.trim()
         : 'Pengguna LAPAK8';
-    final initials = name
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .take(2)
-        .map((part) => part[0].toUpperCase())
-        .join();
     final details = [
       if (borrowing.kelasPeminjam?.trim().isNotEmpty == true)
         borrowing.kelasPeminjam!.trim(),
@@ -859,20 +834,10 @@ class _BorrowingCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryFixed,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  initials.isEmpty ? 'U' : initials,
-                  style: AppTextStyles.headlineSm(
-                    color: AppColors.primary,
-                  ).copyWith(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
+              UserAvatar(
+                name: name,
+                imageUrl: borrowing.fotoUrlPeminjam,
+                size: 44,
               ),
               const SizedBox(width: 12),
               Expanded(

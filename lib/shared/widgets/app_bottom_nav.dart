@@ -178,7 +178,7 @@ class UserBottomNav extends StatelessWidget {
           items[index] = AppBottomNavItem(
             icon: pinjaman.icon,
             label: pinjaman.label,
-            badgeCount: notificationBadgeController.unreadCount,
+            badgeCount: notificationBadgeController.borrowingUnreadCount,
             route: pinjaman.route,
           );
         }
@@ -194,7 +194,7 @@ class UserBottomNav extends StatelessWidget {
   }
 }
 
-/// Navigasi bawah admin dengan badge notifikasi pada menu Aktivitas.
+/// Navigasi bawah admin dengan badge untuk Aktivitas dan Riwayat.
 class AdminBottomNav extends StatelessWidget {
   const AdminBottomNav({
     super.key,
@@ -202,12 +202,14 @@ class AdminBottomNav extends StatelessWidget {
     required this.onTap,
     this.useRouter = true,
     this.aktivitasBadgeCount = 0,
+    this.riwayatBadgeCount = 0,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
   final bool useRouter;
   final int aktivitasBadgeCount;
+  final int riwayatBadgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +220,13 @@ class AdminBottomNav extends StatelessWidget {
       label: aktivitas.label,
       badgeCount: aktivitasBadgeCount,
       route: aktivitas.route,
+    );
+    final riwayat = items[2];
+    items[2] = AppBottomNavItem(
+      icon: riwayat.icon,
+      label: riwayat.label,
+      badgeCount: riwayatBadgeCount,
+      route: riwayat.route,
     );
 
     return AppBottomNav(

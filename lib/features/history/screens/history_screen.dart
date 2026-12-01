@@ -5,6 +5,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../borrowings/models/peminjaman.dart';
 import '../../borrowings/services/peminjaman_service.dart';
+import '../models/riwayat_status_akun.dart';
+import '../widgets/riwayat_status_akun_section.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -45,6 +47,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String _tab = 'all';
   String _query = '';
   List<Peminjaman> _items = const [];
+  List<RiwayatStatusAkun> _statusRiwayat = const [];
   bool _loading = true;
   String? _error;
 
@@ -72,6 +75,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
         _items = list;
         _loading = false;
       });
+      try {
+        final status = await peminjamanService.ambilRiwayatStatusAkun();
+        if (!mounted) return;
+        setState(() => _statusRiwayat = status);
+      } catch (_) {
+        // Riwayat status akun opsional: jangan menggagalkan daftar peminjaman.
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -216,6 +226,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     _searchField(),
                     const SizedBox(height: 8),
                     _filterTabs(),
+                    const SizedBox(height: 12),
+                    RiwayatStatusAkunSection(
+                      title: 'Riwayat Status Akun',
+                      records: _statusRiwayat,
+                    ),
                     const SizedBox(height: 12),
                     if (_loading)
                       const Padding(
