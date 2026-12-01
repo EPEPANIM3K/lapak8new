@@ -1,6 +1,3 @@
-import 'dart:ui' as ui;
-
-import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -32,65 +29,6 @@ class QrTicketModal extends StatelessWidget {
     String twoDigits(int value) => value.toString().padLeft(2, '0');
     return '${twoDigits(local.day)}/${twoDigits(local.month)}/${local.year} '
         '${twoDigits(local.hour)}:${twoDigits(local.minute)} WIB';
-  }
-
-  /// Membuat gambar PNG dari QR dengan latar putih dan margin (quiet zone),
-  /// supaya tetap terbaca oleh pemindai.
-  Future<Uint8List> _renderQrPng(String data) async {
-    const double qrSize = 1000;
-    const double pad = 100;
-    const double total = qrSize + pad * 2;
-
-    final painter = QrPainter(
-      data: data,
-      version: QrVersions.auto,
-      errorCorrectionLevel: QrErrorCorrectLevel.M,
-      gapless: true,
-    );
-
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 0, total, total),
-      Paint()..color = Colors.white,
-    );
-    canvas.translate(pad, pad);
-    painter.paint(canvas, const Size(qrSize, qrSize));
-
-    final image = await recorder.endRecording().toImage(
-      total.toInt(),
-      total.toInt(),
-    );
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (bytes == null) throw StateError('Gagal membuat gambar QR.');
-    return bytes.buffer.asUint8List();
-  }
-
-  Future<void> _unduhTiket(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final bytes = await _renderQrPng(qrPayload);
-      final kode = bookingCode.replaceAll('#', '');
-      await FileSaver.instance.saveFile(
-        name: 'tiket-$kode',
-        bytes: bytes,
-        fileExtension: 'png',
-        mimeType: MimeType.png,
-      );
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Tiket tersimpan sebagai gambar.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Gagal menyimpan tiket. Coba lagi.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
   }
 
   @override
@@ -417,28 +355,6 @@ class QrTicketModal extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // --- Tombol Aksi ---
-            SizedBox(
-              width: double.infinity,
-              height: 40,
-              child: ElevatedButton.icon(
-                onPressed: () => _unduhTiket(context),
-                icon: const Icon(Icons.download, size: 16),
-                label: const Text(
-                  'Unduh Tiket (Gambar)',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1D4ED8),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
             SizedBox(
               width: double.infinity,
               height: 36,

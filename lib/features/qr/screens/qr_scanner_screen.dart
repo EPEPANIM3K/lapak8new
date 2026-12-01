@@ -1,11 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image/image.dart' as img;
-import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:zxing2/qrcode.dart' as zx;
 
 import 'package:lapak8new/core/constants/app_colors.dart';
 import 'package:lapak8new/core/constants/app_dimens.dart';
@@ -40,8 +37,6 @@ class _QrScannerScreenState extends State<QrScannerScreen>
     detectionSpeed: DetectionSpeed.noDuplicates,
     formats: const [BarcodeFormat.qrCode],
   );
-  final ImagePicker _picker = ImagePicker();
-
   late final AnimationController _lineAnim = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),
@@ -66,63 +61,6 @@ class _QrScannerScreenState extends State<QrScannerScreen>
         : capture.barcodes.first.rawValue;
     if (code == null || code.isEmpty) return;
     _handleResult(code);
-  }
-
-  /// Pindai dari galeri. Di HP dicoba pemindai bawaan dulu; kalau gagal
-  /// (atau di web), gambar dibaca dengan decoder Dart murni.
-  Future<void> _pickFromGallery() async {
-    if (_busy) return;
-    try {
-      final file = await _picker.pickImage(source: ImageSource.gallery);
-      if (file == null) return;
-
-      String? code;
-      if (!kIsWeb) {
-        try {
-          final capture = await _controller.analyzeImage(file.path);
-          if (capture != null && capture.barcodes.isNotEmpty) {
-            code = capture.barcodes.first.rawValue;
-          }
-        } catch (_) {
-          // lanjut ke decoder Dart di bawah
-        }
-      }
-      if (code == null || code.isEmpty) {
-        code = _decodeQrFromBytes(await file.readAsBytes());
-      }
-      _handleResult(code);
-    } catch (_) {
-      _handleResult(null);
-    }
-  }
-
-  /// Membaca QR dari byte gambar (PNG/JPG). Berfungsi di semua platform.
-  String? _decodeQrFromBytes(Uint8List bytes) {
-    try {
-      var image = img.decodeImage(bytes);
-      if (image == null) return null;
-
-      const maxSide = 1200;
-      if (image.width > maxSide || image.height > maxSide) {
-        image = image.width >= image.height
-            ? img.copyResize(image, width: maxSide)
-            : img.copyResize(image, height: maxSide);
-      }
-
-      final source = zx.RGBLuminanceSource(
-        image.width,
-        image.height,
-        image
-            .convert(numChannels: 4)
-            .getBytes(order: img.ChannelOrder.abgr)
-            .buffer
-            .asInt32List(),
-      );
-      final bitmap = zx.BinaryBitmap(zx.HybridBinarizer(source));
-      return zx.QRCodeReader().decode(bitmap).text;
-    } catch (_) {
-      return null;
-    }
   }
 
   /// [code] null/kosong = QR tidak terbaca atau tidak valid.
@@ -450,7 +388,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
                   ),
                 ),
 
-              // Kontrol bawah: lampu, galeri (bukan web), ganti kamera.
+              // Kontrol bawah: lampu dan ganti kamera.
               Positioned(
                 left: 16,
                 right: 16,
@@ -472,7 +410,6 @@ class _QrScannerScreenState extends State<QrScannerScreen>
                         );
                       },
                     ),
-                    _GalleryButton(onTap: _pickFromGallery),
                     _RoundControl(
                       icon: Symbols.cameraswitch,
                       onTap: _controller.switchCamera,
@@ -652,40 +589,6 @@ class _RoundControl extends StatelessWidget {
   }
 }
 
-class _GalleryButton extends StatelessWidget {
-  const _GalleryButton({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.18),
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Symbols.photo_library, color: Colors.white, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                'Pilih dari Galeri',
-                style: AppTextStyles.labelLg(
-                  weight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _CameraError extends StatelessWidget {
   const _CameraError({required this.error});
   final MobileScannerException error;
@@ -697,9 +600,7 @@ class _CameraError extends StatelessWidget {
         ? (kIsWeb
               ? 'Izin kamera ditolak.\nIzinkan kamera untuk situs ini di browser, lalu muat ulang halaman.'
               : 'Izin kamera ditolak.\nAktifkan izin kamera di pengaturan aplikasi.')
-        : (kIsWeb
-              ? 'Kamera tidak dapat dibuka.\nCoba pakai "Pilih dari Galeri".'
-              : 'Kamera tidak dapat dibuka.\nCoba pakai "Pilih dari Galeri".');
+        : 'Kamera tidak dapat dibuka. Periksa izin kamera dan coba lagi.';
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
